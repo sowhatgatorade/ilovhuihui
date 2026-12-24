@@ -363,6 +363,27 @@ footer[id] { scroll-margin-top: 84px; }
 
 .dot-sep { margin: 0 8px; opacity: 0.5; }
 
+.age-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #FF8A5B;
+  animation: age-pulse 2.4s ease-out infinite;
+  vertical-align: 1px;
+}
+
+@keyframes age-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(255, 138, 91, 0.45); }
+  70%  { box-shadow: 0 0 0 8px rgba(255, 138, 91, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 138, 91, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .age-live-dot { animation: none; }
+}
+
 .hero-art {
   position: relative;
   isolation: isolate;

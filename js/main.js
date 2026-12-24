@@ -64,12 +64,26 @@
     return Math.round((next - today) / 86400000);
   }
 
+  function daysAlive(now = new Date()) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const born = new Date(BIRTH.getFullYear(), BIRTH.getMonth(), BIRTH.getDate());
+    return Math.round((today - born) / 86400000);
+  }
+
   const ageNowEl = $('#ageNow');
   const birthdayLeftEl = $('#birthdayLeft');
   const ageStageEl = $('#ageStage');
-  if (ageNowEl) ageNowEl.textContent = ageLong(BIRTH);
-  if (birthdayLeftEl) birthdayLeftEl.textContent = String(daysUntilNextBirthday());
-  if (ageStageEl) ageStageEl.textContent = ageShort(BIRTH);
+  const daysAliveEl = $('#daysAlive');
+
+  function renderAgeLine(now = new Date()) {
+    if (ageNowEl) ageNowEl.textContent = ageLong(BIRTH, now);
+    if (birthdayLeftEl) birthdayLeftEl.textContent = String(daysUntilNextBirthday(now));
+    if (ageStageEl) ageStageEl.textContent = ageShort(BIRTH, now);
+    if (daysAliveEl) daysAliveEl.textContent = String(daysAlive(now));
+  }
+  renderAgeLine();
+  // 页面挂着跨天时(比如挂一整夜)，每分钟自检一次，过了午夜自动更新
+  setInterval(renderAgeLine, 60000);
 
   /* ------------------------------------------------------------------ toast */
   const toastEl = $('#toast');
