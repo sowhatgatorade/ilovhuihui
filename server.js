@@ -18,10 +18,15 @@
  *   GUEST_DAILY=40       同一 IP 每天最多留言数
  *   TRUST_PROXY=1        放在 nginx 等反代后面时才开：采信 X-Forwarded-For 作为访客 IP
  *                        （直连暴露时不要开，否则谁都能伪造 IP 绕过冷却）
+ *   TLS_CERT=/path/x.pem 证书文件（Nginx 格式的 fullchain，腾讯云免费证书直接用）
+ *   TLS_KEY=/path/x.key  私钥文件；这两个都给了才开 HTTPS，否则只有 HTTP
+ *   HTTPS_PORT=443       HTTPS 监听端口
  */
 'use strict';
 
 const http = require('node:http');
+const https = require('node:https');
+const zlib = require('node:zlib');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -30,12 +35,29 @@ const crypto = require('node:crypto');
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
+const HTTPS_PORT = Number(process.env.HTTPS_PORT || 443);
+const TLS_CERT = process.env.TLS_CERT || '';
+const TLS_KEY = process.env.TLS_KEY || '';
 const GUEST_FILE = path.resolve(ROOT, process.env.GUEST_FILE || 'data/guests.json');
 const GUEST_MAX = Math.max(10, Number(process.env.GUEST_MAX || 500));
 const COOLDOWN_MS = Math.max(0, Number(process.env.GUEST_COOLDOWN || 10)) * 1000;
 const DAILY_MAX = Math.max(1, Number(process.env.GUEST_DAILY || 40));
 
 const STAMPS = new Set(['🐾', '🐟', '🧶', '❤️']);
+
+/* TLS：证书齐了才开 HTTPS，否则一切照旧，不会因为少个文件起不来 */
+let TLS_ENABLED = false;
+let TLS_CERT_PEM = null;
+let TLS_KEY_PEM = null;
+if (TLS_CERT && TLS_KEY) {
+  try {
+    TLS_CERT_PEM = fs.readFileSync(TLS_CERT);
+    TLS_KEY_PEM = fs.readFileSync(TLS_KEY);
+    TLS_ENABLED = true;
+  } catch (error) {
+    console.error(`[tls] 证书读不出来（${TLS_CERT} / ${TLS_KEY}）：${error.message}，先只跑 HTTP`);
+  }
+}
 const NAME_MAX = 12;
 const MSG_MAX = 120;
 const BODY_MAX = 8 * 1024;
@@ -267,6 +289,20 @@ async function handleApi(req, res, url) {
   return true;
 }
 
+/* gzip 缓存：文本类资源压缩后能省 70% 体积，压好的结果按 size+mtime 记住，文件一改自动重算 */
+const GZIP_EXT = new Set(['.html', '.css', '.js', '.mjs', '.json', '.svg', '.txt', '.xml', '.webmanifest']);
+const gzipCache = new Map();
+
+async function gzipOf(file, stat) {
+  const key = `${stat.size}:${Math.floor(stat.mtimeMs)}`;
+  const hit = gzipCache.get(file);
+  if (hit && hit.key === key) return hit.body;
+  const body = zlib.gzipSync(await fsp.readFile(file), { level: 6 });
+  if (gzipCache.size > 400) gzipCache.clear();
+  gzipCache.set(file, { key, body });
+  return body;
+}
+
 async function serveStatic(req, res, url) {
   let pathname = decodeURIComponent(url.pathname);
   if (pathname.endsWith('/')) pathname += 'index.html';
@@ -300,13 +336,41 @@ async function serveStatic(req, res, url) {
   }
   const ext = path.extname(resolved).toLowerCase();
   const isHtml = ext === '.html';
-
-  res.writeHead(200, {
+  const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const headers = {
     'content-type': MIME[ext] || 'application/octet-stream',
-    'content-length': (await fsp.stat(resolved)).size,
     'cache-control': isHtml ? 'no-cache' : 'public, max-age=604800',
-    'x-content-type-options': 'nosniff'
-  });
+    'x-content-type-options': 'nosniff',
+    etag,
+    'last-modified': stat.mtime.toUTCString()
+  };
+
+  // 304：手机反复刷新时不必重传 33 KB 的 HTML / 62 KB 的 CSS
+  const inm = String(req.headers['if-none-match'] || '');
+  if (inm && inm.split(',').some((tag) => tag.trim() === etag)) {
+    res.writeHead(304, headers);
+    return res.end();
+  }
+
+  // gzip：文本类没压缩的话，首页光 CSS+JS 就是 100 KB
+  const gzipOk = /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
+  if (gzipOk && stat.size > 512 && GZIP_EXT.has(ext)) {
+    try {
+      const body = await gzipOf(resolved, stat);
+      res.writeHead(200, {
+        ...headers,
+        'content-encoding': 'gzip',
+        'content-length': body.length,
+        vary: 'accept-encoding'
+      });
+      if (req.method === 'HEAD') return res.end();
+      return res.end(body);
+    } catch (error) {
+      // 压缩失败就退回原始文件，别把一个静态请求搞成 500
+    }
+  }
+
+  res.writeHead(200, { ...headers, 'content-length': stat.size });
   if (req.method === 'HEAD') return res.end();
 
   fs.createReadStream(resolved)
@@ -315,8 +379,32 @@ async function serveStatic(req, res, url) {
 }
 
 /* ----------------------------------------------------------------- 启动 */
-const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+function handleRequest(req, res) {
+  return handle(req, res).catch((error) => {
+    console.error('[server]', error);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('500 Internal Server Error');
+    } else {
+      res.end();
+    }
+  });
+}
+
+async function handle(req, res) {
+  // 有证书时，80 上的访问整体 301 到 https（前端是同源 fetch，跟着跳就行）
+  if (TLS_ENABLED && !(req.socket && req.socket.encrypted)) {
+    const host = String(req.headers.host || '').replace(/:\d+$/, '');
+    if (host) {
+      res.writeHead(301, {
+        location: `https://${host}${req.url || '/'}`,
+        'cache-control': 'no-store'
+      });
+      return res.end();
+    }
+  }
+
+  const url = new URL(req.url, `${TLS_ENABLED ? 'https' : 'http'}://${req.headers.host || 'localhost'}`);
 
   // 只接受同源、无脚本上下文的 JSON
   if (req.method === 'POST') {
@@ -327,26 +415,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  try {
-    if (url.pathname.startsWith('/api/')) {
-      const handled = await handleApi(req, res, url);
-      if (handled !== false) return;
-    }
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
-      return res.end('405');
-    }
-    await serveStatic(req, res, url);
-  } catch (error) {
-    console.error('[server]', error);
-    if (!res.headersSent) {
-      res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end('500 Internal Server Error');
-    } else {
-      res.end();
-    }
+  if (url.pathname.startsWith('/api/')) {
+    const handled = await handleApi(req, res, url);
+    if (handled !== false) return;
   }
-});
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
+    return res.end('405');
+  }
+  await serveStatic(req, res, url);
+}
+
+const server = http.createServer(handleRequest);
 
 (async () => {
   await loadStore();
@@ -354,6 +434,11 @@ const server = http.createServer(async (req, res) => {
     console.log(`灰灰的小站跑起来了： http://127.0.0.1:${PORT}`);
     console.log(`留言文件：${GUEST_FILE}（共 ${store.guests.length} 条，不用数据库）`);
   });
+  if (TLS_ENABLED) {
+    https.createServer({ cert: TLS_CERT_PEM, key: TLS_KEY_PEM }, handleRequest).listen(HTTPS_PORT, HOST, () => {
+      console.log(`HTTPS 也开了： https://127.0.0.1:${HTTPS_PORT}（HTTP 会 301 过来）`);
+    });
+  }
 })();
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

@@ -320,13 +320,65 @@ Start-Process $ssh -ArgumentList @("-i",$key,"-T","root@101.35.232.11","cat > /w
 鼠标摸背呼噜值 0→11%、空格摸背 11→31%、拉尾巴按钮、手机端 390×844 无横向溢出、
 pet 舞台 358×221、控制台 0 报错、0 个 4xx/5xx 请求。
 
-### 6.6 还没做的两件事
+### 6.6 传输优化：gzip + 304（2026-12-24 21:56 已上线）
 
-1. **域名**：`ilovhuihui.ccwu.cc` 目前仍解析到 EdgeOne（旧快照）。要切到这台机器，需要把该子域名的
-   记录改成 `A → 101.35.232.11`（并把 `www`/根域名按需处理），前提是该域名**ICP 备案**已通过，
-   否则腾讯云会拦 80 端口的域名访问（纯 IP 访问不受影响）。
-2. **HTTPS**：切完域名后用 Let's Encrypt（`certbot --nginx` 或 caddy 自动签发）给 `ilovhuihui.ccwu.cc` 上证书，
-   顺便把 Node 收回 `127.0.0.1:3000`，80/443 交给反代。
+手机网络下首屏最大的两个文件原来是裸传的：首页 HTML 33.3 KB、`css/style.css` 61.8 KB。
+`server.js` 的 `serveStatic` 现在做了两件事，都是纯 Node、不加依赖：
+
+- **gzip**：文本类（`.html .css .js .mjs .json .svg .txt .xml .webmanifest`）在 `Accept-Encoding` 含 gzip 时
+  用 `zlib.gzipSync(level 6)` 压一遍，压缩结果按 `size:mtime` 缓存在内存 Map（上限 400 条，超了清空重算），
+  文件一改自动失效。实测首页 **33309 → 10038 B（-70%）**、CSS **61843 → 12936 B（-79%）**，图片和字体不碰。
+- **ETag + 304**：`etag: "<size十六进制>-<mtime十六进制>"`，请求带 `If-None-Match` 命中就回 304 且无 body，
+  手机反复刷新不会重复下载 CSS/JS（`cache-control` 仍是 HTML `no-cache`、静态资源 `max-age=604800`）。
+
+### 6.7 HTTPS 支持（代码已就绪，等域名切过来签证书）
+
+`server.js` 新增三个环境变量，缺省时行为和以前完全一致，不会因为少文件起不来：
+
+| 变量 | 作用 |
+| --- | --- |
+| `TLS_CERT` | 证书文件路径（Nginx 格式 fullchain 也行，腾讯云/Let's Encrypt 直接给的就是） |
+| `TLS_KEY` | 私钥文件路径 |
+| `HTTPS_PORT` | HTTPS 端口，默认 443 |
+
+三个都配上后：HTTP 那个端口上的所有请求 **301 跳 https**（保留 host 和 path），同时起一个
+`https.createServer` 复用手同一套 handler。证书读不出来时只打一行日志、继续跑 HTTP。
+
+本机与服务器都用自签证书验证过（服务器上 `openssl req -x509` 临时签的，测完已删）：
+`http → 301 Location: https://…`、`https 200 33309 B`、`content-encoding: gzip`、`If-None-Match → 304`。
+
+### 6.8 还差的一步：把域名指过来
+
+现状：`ilovhuihui.ccwu.cc` 是 `CNAME → ilovhuihui.ccwu.cc.pages.dnsoe4.com`（EdgeOne Pages 的旧托管）。
+
+1. **改解析**：`scripts/point_domain.py` 用腾讯云子账号密钥（`QcloudDNSPodFullAccess` 就够）把
+   `ilovhuihui` 这条记录在 `ccwu.cc` 下改成 `A → 101.35.232.11`、TTL 600、线路「默认」，改完自动回读确认：
+
+   ```powershell
+   python scripts/point_domain.py --secret-id AKID... --secret-key ...
+   python scripts/point_domain.py --secret-id AKID... --secret-key ... --dry-run   # 只看不改
+   ```
+
+   签名用的是 TC3-HMAC-SHA256，已用假密钥验证过请求格式（返回 `AuthFailure.SecretIdNotFound` 而不是签名错误）。
+2. **签证书**：服务器上 `acme.sh` 已装好（`/root/.acme.sh/acme.sh`，带每日 cron），走 DNS-01 不占 80 端口：
+
+   ```bash
+   export Tencent_SecretId=AKID...  Tencent_SecretKey=...
+   /root/.acme.sh/acme.sh --issue -d ilovhuihui.ccwu.cc --dns dns_tencent --keylength ec-256
+   mkdir -p /etc/huihui
+   /root/.acme.sh/acme.sh --install-cert -d ilovhuihui.ccwu.cc --key-file /etc/huihui/tls.key \
+     --fullchain-file /etc/huihui/tls.cer \
+     --reloadcmd "systemctl restart huihui"
+   ```
+3. **让 systemd 带上证书**：`/etc/systemd/system/huihui.service` 的 `[Service]` 里加
+   `Environment=TLS_CERT=/etc/huihui/tls.cer`、`Environment=TLS_KEY=/etc/huihui/tls.key`，
+   再 `systemctl daemon-reload && systemctl restart huihui`。
+
+服务器到 `acme-v02.api.letsencrypt.org`、`get.acme.sh`、`dnspod.tencentcloudapi.com`、`ssl.tencentcloudapi.com`
+都实测 200，出站没问题；80 端口现在由 Node 直接占用，DNS-01 方式下也不需要腾出 80。
+
+> 备案提醒：域名走 80/443 访问要求 `ccwu.cc` 的 ICP 备案在这台服务器所属账号下通过，否则腾讯云会拦域名请求；
+> 纯 IP 访问不受影响（现在 `http://101.35.232.11` 就是通的）。
 
 ### 6.7 常用运维命令
 
