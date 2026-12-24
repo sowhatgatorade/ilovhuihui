@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+/**
+ * 灰灰的小站 —— 极简服务器
+ *
+ * 只干三件事：
+ *   1. 把仓库当静态站发出去（index.html / css / js / assets）
+ *   2. GET  /api/guests   读留言（data/guests.json）
+ *   3. POST /api/guests   写留言（同一个 JSON 文件，原子写入）
+ *
+ * 不用数据库、不用框架、不用 npm install：Node 18+ 直接 `node server.js`。
+ *
+ * 环境变量：
+ *   PORT=3000            监听端口
+ *   HOST=0.0.0.0         监听地址（只给本机 nginx 反代就写 127.0.0.1）
+ *   GUEST_FILE=./data/guests.json
+ *   GUEST_MAX=500        最多保留多少条（超出丢最老的）
+ *   GUEST_COOLDOWN=10    同一 IP 两次留言最小间隔（秒）
+ *   GUEST_DAILY=40       同一 IP 每天最多留言数
+ */
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ROOT = __dirname;
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '0.0.0.0';
+const GUEST_FILE = path.resolve(ROOT, process.env.GUEST_FILE || 'data/guests.json');
+const GUEST_MAX = Math.max(10, Number(process.env.GUEST_MAX || 500));
+const COOLDOWN_MS = Math.max(0, Number(process.env.GUEST_COOLDOWN || 10)) * 1000;
+const DAILY_MAX = Math.max(1, Number(process.env.GUEST_DAILY || 40));
+
+const STAMPS = new Set(['🐾', '🐟', '🧶', '❤️']);
+const NAME_MAX = 12;
+const MSG_MAX = 120;
+const BODY_MAX = 8 * 1024;
+
+const SEED_GUESTS = [
+  { name: '焕佳', message: '欢迎回家，灰灰。以后这里就是你的地盘。', stamp: '🐾', date: '2026.09' },
+  { name: '文卓', message: '三块毯子都给你准备好了，随便抓。', stamp: '🧶', date: '2026.09' },
+  { name: '灰灰', message: '喵。（翻译：饭呢？）', stamp: '🐟', date: '2026.12' }
+];
+
+/* ----------------------------------------------------------------- 存储层 */
+/** 内存里保持一份，写盘用串行队列，避免并发覆盖。 */
+let store = null;
+let writeChain = Promise.resolve();
+
+function nowDate() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
+}
+
+/** 按「字符」截断，emoji 不会被切成半个。 */
+function clampChars(value, max) {
+  return Array.from(String(value)).slice(0, max).join('');
+}
+
+function charLength(value) {
+  return Array.from(String(value)).length;
+}
+
+function cleanText(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '') // 去掉控制字符
+    .replace(/\r\n?/g, '\n')
+    .trim();
+}
+
+function normalizeGuest(raw, { withId = false } = {}) {
+  const guest = {
+    name: clampChars(cleanText(raw && raw.name), NAME_MAX),
+    message: clampChars(cleanText(raw && raw.message), MSG_MAX),
+    stamp: STAMPS.has(raw && raw.stamp) ? raw.stamp : '🐾',
+    date: typeof (raw && raw.date) === 'string' && /^\d{4}\.\d{2}(\.\d{2})?$/.test(raw.date)
+      ? raw.date
+      : nowDate()
+  };
+  if (withId) {
+    guest.id = String((raw && raw.id) || crypto.randomUUID());
+    guest.createdAt = Number(raw && raw.createdAt) || Date.now();
+  }
+  return guest;
+}
+
+async function loadStore() {
+  try {
+    // Windows 记事本 / PowerShell 存的 UTF-8 会带 BOM，JSON.parse 会直接炸
+    const raw = (await fsp.readFile(GUEST_FILE, 'utf8')).replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(raw);
+    const list = Array.isArray(parsed) ? parsed : parsed && parsed.guests;
+    store = {
+      version: 1,
+      guests: (Array.isArray(list) ? list : [])
+        .map((g) => normalizeGuest(g, { withId: true }))
+        .filter((g) => g.name && g.message)
+        .slice(0, GUEST_MAX)
+    };
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.warn(`[guestbook] 读 ${GUEST_FILE} 失败，按空文件重来：${error.message}`);
+    }
+    // 首次运行：把三条 seed 写进去，页面不会空着
+    store = {
+      version: 1,
+      guests: SEED_GUESTS.map((g) => normalizeGuest(g, { withId: true }))
+    };
+    await persist();
+  }
+}
+
+function persist() {
+  const snapshot = JSON.stringify({ version: 1, guests: store.guests }, null, 2);
+  writeChain = writeChain.then(async () => {
+    await fsp.mkdir(path.dirname(GUEST_FILE), { recursive: true });
+    const tmp = `${GUEST_FILE}.${process.pid}.tmp`;
+    await fsp.writeFile(tmp, snapshot, 'utf8');   // 先写临时文件
+    await fsp.rename(tmp, GUEST_FILE);            // 再原子替换，断电也不会写坏
+  }).catch((error) => {
+    console.error('[guestbook] 写盘失败：', error);
+  });
+  return writeChain;
+}
+
+/* ----------------------------------------------------------------- 限流 */
+const hits = new Map(); // ip -> { last, dayKey, dayCount }
+
+function rateLimit(ip) {
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const rec = hits.get(ip) || { last: 0, dayKey, dayCount: 0 };
+  if (rec.dayKey !== dayKey) { rec.dayKey = dayKey; rec.dayCount = 0; }
+  const now = Date.now();
+  const wait = COOLDOWN_MS - (now - rec.last);
+  if (wait > 0) return { ok: false, code: 429, message: `慢一点，${Math.ceil(wait / 1000)} 秒后再试。` };
+  if (rec.dayCount >= DAILY_MAX) return { ok: false, code: 429, message: '今天的留言额度用完了，明天再来喵。' };
+  rec.last = now;
+  rec.dayCount += 1;
+  hits.set(ip, rec);
+  if (hits.size > 5000) hits.clear(); // 防内存无限涨
+  return { ok: true };
+}
+
+/* ----------------------------------------------------------------- HTTP 工具 */
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json'
+};
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff'
+  });
+  res.end(body);
+}
+
+function readBody(req, limit = BODY_MAX) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        // 别 destroy：destroy 会让浏览器直接看到连接被重置。
+        // 停止收集、把剩下的流丢掉，交给上层回 413。
+        chunks.length = 0;
+        req.removeAllListeners('data');
+        req.resume();
+        reject(Object.assign(new Error('payload too large'), { status: 413 }));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function clientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim();
+  return (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+/* ----------------------------------------------------------------- 路由 */
+async function handleApi(req, res, url) {
+  if (url.pathname === '/api/health') {
+    return sendJson(res, 200, { ok: true, guests: store.guests.length });
+  }
+
+  if (!url.pathname.startsWith('/api/guests')) return false;
+
+  if (req.method === 'GET') {
+    sendJson(res, 200, { ok: true, total: store.guests.length, guests: store.guests });
+    return true;
+  }
+
+  if (req.method !== 'POST') {
+    res.setHeader('allow', 'GET, POST');
+    sendJson(res, 405, { ok: false, error: '只支持 GET / POST' });
+    return true;
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse((await readBody(req)) || '{}');
+  } catch (error) {
+    const status = error.status || 400;
+    sendJson(res, status, { ok: false, error: status === 413 ? '留言太长了' : '看不懂这份数据' });
+    return true;
+  }
+
+  const name = cleanText(payload.name);
+  const message = cleanText(payload.message);
+  if (!name) return sendJson(res, 400, { ok: false, error: '先告诉灰灰你是谁吧。' }), true;
+  if (!message) return sendJson(res, 400, { ok: false, error: '总得说点什么吧，夸它可爱也行。' }), true;
+  if (charLength(name) > NAME_MAX || charLength(message) > MSG_MAX) {
+    sendJson(res, 400, { ok: false, error: `称呼最多 ${NAME_MAX} 个字，留言最多 ${MSG_MAX} 个字。` });
+    return true;
+  }
+
+  // 校验通过才占额度：打错字不会白等 10 秒
+  const gate = rateLimit(clientIp(req));
+  if (!gate.ok) {
+    sendJson(res, gate.code, { ok: false, error: gate.message });
+    return true;
+  }
+
+  const guest = normalizeGuest({ name, message, stamp: payload.stamp }, { withId: true });
+  store.guests.unshift(guest);
+  if (store.guests.length > GUEST_MAX) store.guests.length = GUEST_MAX;
+  await persist();
+
+  sendJson(res, 201, { ok: true, guest, total: store.guests.length });
+  return true;
+}
+
+async function serveStatic(req, res, url) {
+  let pathname = decodeURIComponent(url.pathname);
+  if (pathname.endsWith('/')) pathname += 'index.html';
+  const filePath = path.resolve(ROOT, '.' + pathname);
+
+  // 防目录穿越：解析后必须还在 ROOT 里
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
+    res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('403');
+    return;
+  }
+  // 内部文件不对外
+  if (/[\\/](?:data|node_modules|docs|gemini-3d-kit|\.git)[\\/]/.test(filePath) || filePath.endsWith('server.js')) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('404');
+    return;
+  }
+
+  let resolved = filePath;
+  let stat = null;
+  try {
+    stat = await fsp.stat(resolved);
+    if (stat.isDirectory()) {
+      resolved = path.join(resolved, 'index.html');
+      stat = await fsp.stat(resolved);
+    }
+  } catch (error) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('404 Not Found');
+    return;
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  const isHtml = ext === '.html';
+
+  res.writeHead(200, {
+    'content-type': MIME[ext] || 'application/octet-stream',
+    'content-length': (await fsp.stat(resolved)).size,
+    'cache-control': isHtml ? 'no-cache' : 'public, max-age=604800',
+    'x-content-type-options': 'nosniff'
+  });
+  if (req.method === 'HEAD') return res.end();
+
+  fs.createReadStream(resolved)
+    .on('error', () => res.end())
+    .pipe(res);
+}
+
+/* ----------------------------------------------------------------- 启动 */
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+
+  // 只接受同源、无脚本上下文的 JSON
+  if (req.method === 'POST') {
+    const origin = req.headers.origin;
+    const host = req.headers.host;
+    if (origin && host && new URL(origin).host !== host) {
+      return sendJson(res, 403, { ok: false, error: '跨站请求被拒绝' });
+    }
+  }
+
+  try {
+    if (url.pathname.startsWith('/api/')) {
+      const handled = await handleApi(req, res, url);
+      if (handled !== false) return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('405');
+    }
+    await serveStatic(req, res, url);
+  } catch (error) {
+    console.error('[server]', error);
+    if (!res.headersSent) {
+      res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end('500 Internal Server Error');
+    } else {
+      res.end();
+    }
+  }
+});
+
+(async () => {
+  await loadStore();
+  server.listen(PORT, HOST, () => {
+    console.log(`灰灰的小站跑起来了： http://127.0.0.1:${PORT}`);
+    console.log(`留言文件：${GUEST_FILE}（共 ${store.guests.length} 条，不用数据库）`);
+  });
+})();
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    console.log(`\n收到 ${signal}，等留言写完再退出…`);
+    writeChain.finally(() => process.exit(0));
+  });
+}

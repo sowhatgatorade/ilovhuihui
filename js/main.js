@@ -659,6 +659,7 @@
 
   /* ------------------------------------------------------------------ guestbook */
   const GUEST_KEY = 'ilovhui2-guestbook-v1';
+  const GUEST_API = 'api/guests';      // 同源相对路径：挂在子目录下也能用
   const STAMP_TINTS = {
     '🐾': '#FFD166',
     '🐟': '#9AD3F5',
@@ -677,27 +678,33 @@
   const guestCount = $('#guestCount');
   const guestError = $('#guestError');
   const guestList = $('#guestList');
+  const guestNote = $('.local-note');
 
   const isValidGuest = (guest) => guest && typeof guest.name === 'string' && typeof guest.message === 'string';
 
-  function loadSavedGuests() {
+  /** 服务器 / 本地缓存共用一套形状，渲染层不用关心来源。 */
+  function normalizeGuest(guest) {
+    return {
+      name: String(guest.name).slice(0, 12),
+      message: String(guest.message).slice(0, 120),
+      stamp: STAMP_TINTS[guest.stamp] ? guest.stamp : '🐾',
+      date: typeof guest.date === 'string' ? guest.date : formatDate(new Date())
+    };
+  }
+
+  function loadLocalGuests() {
     try {
       const raw = window.localStorage.getItem(GUEST_KEY);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(isValidGuest).map((guest) => ({
-        name: String(guest.name).slice(0, 12),
-        message: String(guest.message).slice(0, 120),
-        stamp: STAMP_TINTS[guest.stamp] ? guest.stamp : '🐾',
-        date: typeof guest.date === 'string' ? guest.date : formatDate(new Date())
-      }));
+      return parsed.filter(isValidGuest).map(normalizeGuest);
     } catch (error) {
       return [];
     }
   }
 
-  function saveGuests(guests) {
+  function saveLocalGuests(guests) {
     try {
       window.localStorage.setItem(GUEST_KEY, JSON.stringify(guests));
     } catch (error) {
@@ -706,11 +713,39 @@
     }
   }
 
-  let savedGuests = loadSavedGuests();
+  let savedGuests = loadLocalGuests();
+  let guestSource = 'local';   // 'server' = 留言写在服务器本地 JSON 文件里
+
+  function setGuestNote() {
+    if (!guestNote) return;
+    guestNote.textContent = guestSource === 'server'
+      ? '留言存在灰灰自己的服务器上（一个 JSON 文件，没上数据库），下次谁打开都看得见。'
+      : '服务器暂时没接上，留言先存在你这台设备的浏览器里（localStorage）；接上后才会同步给所有人。';
+  }
+
+  async function fetchGuests() {
+    try {
+      const res = await fetch(`${GUEST_API}?_=${Date.now()}`, {
+        headers: { accept: 'application/json' },
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const list = Array.isArray(data && data.guests) ? data.guests : [];
+      savedGuests = list.filter(isValidGuest).map(normalizeGuest);
+      guestSource = 'server';
+      saveLocalGuests(savedGuests);   // 断网时至少还能看到上次的内容
+    } catch (error) {
+      guestSource = 'local';
+    }
+    setGuestNote();
+    renderGuests();
+  }
 
   function renderGuests() {
     if (!guestList) return;
-    const guests = savedGuests.concat(SEED_GUESTS);
+    // 服务器里已经有 seed 了，别再拼一遍；本地降级时才把 seed 垫在前面
+    const guests = guestSource === 'server' ? savedGuests : savedGuests.concat(SEED_GUESTS);
     guestList.replaceChildren();
 
     if (!guests.length) {
@@ -785,24 +820,53 @@
 
       const stampInput = guestForm.querySelector('input[name="stamp"]:checked');
       const stamp = stampInput ? stampInput.value : '🐾';
-      savedGuests.unshift({
-        name,
-        message,
-        stamp: STAMP_TINTS[stamp] ? stamp : '🐾',
-        date: formatDate(new Date())
-      });
-      saveGuests(savedGuests);
-      renderGuests();
+      const payload = { name, message, stamp: STAMP_TINTS[stamp] ? stamp : '🐾' };
 
-      guestMessage.value = '';
-      updateGuestCount();
-      guestError.textContent = '';
-      showToast('留言已盖章，灰灰看到了（大概）。');
+      submitGuest(payload);
     });
+
+    async function submitGuest(payload) {
+      const btn = guestForm.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      guestError.textContent = '';
+      try {
+        const res = await fetch(GUEST_API, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) throw new Error(data && data.error ? data.error : `HTTP ${res.status}`);
+
+        savedGuests = [normalizeGuest(data.guest)].concat(savedGuests);
+        guestSource = 'server';
+        saveLocalGuests(savedGuests);
+        setGuestNote();
+        guestMessage.value = '';
+        updateGuestCount();
+        showToast('留言已盖章，灰灰看到了（大概）。');
+      } catch (error) {
+        // 服务器没接上 / 被限流：本地先存，不打断心情
+        const reason = String(error && error.message ? error.message : '');
+        if (/HTTP 4|慢一点|额度|不许|太长/.test(reason)) {
+          guestError.textContent = reason.replace(/^HTTP \d+\s*/, '') || '这条留言没送出去，换个说法再试。';
+          return;
+        }
+        savedGuests.unshift(normalizeGuest(Object.assign({ date: formatDate(new Date()) }, payload)));
+        guestSource = 'local';
+        saveLocalGuests(savedGuests);
+        setGuestNote();
+        showToast('服务器没接上，先存在你这台设备里了。');
+      } finally {
+        if (btn) btn.disabled = false;
+        renderGuests();
+      }
+    }
   }
 
   renderGuests();
   updateGuestCount();
+  fetchGuests();
 
   /* ------------------------------------------------------------------ fish bank */
   const FISH_KEY = 'ilovhui2-fish-v1';

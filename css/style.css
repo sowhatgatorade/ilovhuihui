@@ -2659,6 +2659,14 @@ footer[id] { scroll-margin-top: 84px; }
   cursor: pointer;
   transition: transform 0.18s ease, background 0.18s ease;
 }
+/* 键盘 Space / T 触发时按钮同步亮起：两套输入共用一个反馈，用户才知道发生了什么 */
+.pet-tool.is-active {
+  background: var(--orange);
+  border-color: var(--orange-deep);
+  color: #fff;
+  transform: translateY(1px);
+}
+.pet-tool.is-active > span { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.45); color: #fff; }
 .pet-tool:hover { transform: translateY(-2px); background: #fff; }
 .pet-tool span { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: var(--paper-2); font-size: 0.72rem; color: var(--ink-soft); }
 @media (max-width: 600px) {

@@ -134,7 +134,8 @@
     breath: 0, time: 0,
     pawX: 760, pawY: 470, pawAlpha: 0,
     tilt: 0,
-    auto: null, autoUntil: 0, lastEngage: -1
+    auto: null, autoUntil: 0, lastEngage: -1,
+    resting: false, restT: 0, restStart: 0
   };
 
   /* ---------- 音频 ------------------------------------------------------ */
@@ -239,7 +240,9 @@
     // 抓尾巴不算撸（拖尾巴也满足度飙升不合理），只算撸背
     const petting = !(state.tailGrab && state.down);
     // 全部都按 dt 积分，120Hz / 60Hz 屏手感一致
-    state.purr = Math.min(1, state.purr + (petting ? good * glideNow * dt * 0.95 : 0));
+    // 顺毛一次大约 3 秒到 80%：太快没成就感，太慢像坏了
+    const gain = 1.45 * (1 - 0.35 * state.purr);
+    state.purr = Math.min(1, state.purr + (petting ? good * glideNow * dt * gain : 0));
     state.stroke = Math.min(1, state.stroke + good * glideNow * dt * 1.6);
     state.furLift = Math.min(1, state.furLift + Math.abs(tuckNow) * glideNow * dt * 1.5);
     state.earFlat = Math.min(1, state.earFlat + good * glideNow * dt * 1.2);
@@ -261,7 +264,7 @@
     const p = toWorld(e);
     state.px = p.x; state.py = p.y; state.lx = p.x; state.ly = p.y;
     state.over = true; state.down = true;
-    state.auto = null;
+    state.auto = null; state.resting = false; setActiveTool(null);
     hint.classList.add('is-hidden');
     stage.dataset.pressed = 'true';
     if (inTail(p)) {
@@ -302,18 +305,35 @@
   window.addEventListener('blur', () => { state.down = false; state.over = false; state.tailGrab = false; });
 
   /* ---------- 按钮 / 键盘 ---------------------------------------------- */
+  // 按钮与键盘共用一套「当前在做什么」的状态，按 Space/T 时按钮也会亮，避免看不出反馈从哪来
+  const toolByKind = {};
+  tools.forEach(b => { toolByKind[b.dataset.pet] = b; });
+  let activeKind = null;
+  function setActiveTool(kind) {
+    if (kind === activeKind) return;
+    activeKind = kind;
+    tools.forEach(b => {
+      const on = b.dataset.pet === kind;
+      b.classList.toggle('is-active', on);
+      if (on) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
+  }
   function autoStroke(kind) {
     state.auto = kind;
     state.autoUntil = state.time + 3.2;
+    state.resting = false;
+    setActiveTool(kind);
     hint.classList.add('is-hidden');
     audioKick();
   }
   tools.forEach(btn => btn.addEventListener('click', () => {
     const k = btn.dataset.pet;
     if (k === 'rest') {
-      state.auto = null; state.tailGrab = false;
-      state.purr = Math.max(0, state.purr - 0.4);
-      state.furLift = 0; state.earFlat = 0; state.squint = 0;
+      state.auto = null; state.tailGrab = false; state.tailVel = 0;
+      state.resting = true; state.restT = 0;
+      state.over = false; state.down = false;      // 手退场，满足度平滑回落
+      setActiveTool('rest');
       if (Purr) { try { Purr.engage(); } catch (err) {} }
       return;
     }
@@ -322,6 +342,7 @@
   stage.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); autoStroke('back'); }
     else if (e.key.toLowerCase() === 't') { e.preventDefault(); autoStroke('tail'); }
+    else if (e.key === 'Escape') { e.preventDefault(); state.auto = null; state.down = false; setActiveTool(null); }
   });
 
   /* ---------- 绘制 ------------------------------------------------------ */
@@ -530,16 +551,19 @@
         p = { x: TAIL.pivotX - 330 + Math.sin(t) * 150, y: TAIL.pivotY - 60 + Math.cos(t) * 70 };
         state.tailAng = Math.sin(t * 2.2) * 0.42;
       } else {
-        const cx = state.auto === 'head' ? 1000 : 660;
-        p = { x: cx + Math.sin(t) * 170, y: 400 + Math.cos(t * 1.3) * 105 };
+        // 沿毛流来回走：旧版是绕圈，路线会斜穿到尾巴上，
+        // inTail() 一抓尾巴 petting 就变 false，满足度永远涨不上去
+        const u = (Math.sin(t * 1.9) + 1) / 2;
+        const A = state.auto === 'head' ? { x: 880, y: 430 } : { x: 600, y: 470 };
+        const B = state.auto === 'head' ? { x: 1030, y: 520 } : { x: 880, y: 560 };
+        p = { x: A.x + (B.x - A.x) * u, y: A.y + (B.y - A.y) * u };
       }
       if (state.over) { state.lx = state.px; state.ly = state.py; }
       state.px = p.x; state.py = p.y; state.over = true; state.down = true;
       applyStroke(p, { x: state.lx, y: state.ly }, true, dt);
-      state.lx = p.x; state.ly = p.y;
       if (Math.sin(state.time * 9) > 0.985) popPaw(p.x, p.y);
     } else if (state.auto) {
-      state.auto = null; state.down = false;
+      state.auto = null; state.down = false; setActiveTool(null);
     }
 
     // ---- 速度（平滑，避免 pointermove 毛刺）----
@@ -563,7 +587,12 @@
     state.pawAlpha = follow(state.pawAlpha, aTarget, dt, aTarget > state.pawAlpha ? 0.07 : 0.12);
 
     // ---- 满足度与微表情 ----
-    state.purr = Math.max(0, state.purr - dt * 0.045);
+    // 「让它歇会儿」：满足度平滑回落 + 手退场，不是瞬间抹零
+    if (state.resting) {
+      state.restT += dt;
+      state.purr = follow(state.purr, 0, dt, 0.42);
+      if (state.restT > 1.7) { state.resting = false; state.purr = 0; setActiveTool(null); }
+    } else state.purr = Math.max(0, state.purr - dt * 0.055);
     state.stroke = Math.max(0, state.stroke - dt * 1.1);
     state.furLift = Math.max(0, state.furLift - dt * 0.55);
     state.earFlat = follow(state.earFlat, state.purr * 0.85 + state.pressure * 0.12, dt, 0.35);

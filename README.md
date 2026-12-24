@@ -4,17 +4,21 @@
 由 **焕佳** 和 **文卓** 一起制作。线上地址:<https://ilovhuihui.ccwu.cc>
 
 > 本目录是 2026-12-24 从线上站点逐文件镜像回来的**完整可运行副本**。
-> 纯静态站(HTML + CSS + 原生 JS),没有后端、没有构建产物,线上文件即源码。
+> 前端是纯静态的(HTML + CSS + 原生 JS),没有构建步骤;留言板另配了一个零依赖的
+> `server.js`(本地 JSON 文件存储,不用数据库),静态托管时留言会降级存在浏览器里。
 
 ## 目录结构
 
 ```
 huihui/
 ├── index.html          # 单页入口,含全部区块(Hero/档案/时间轴/照片墙/视频/日记/留言板)
+├── server.js           # 可选后端:静态托管 + 留言板 API(写入 data/guests.json)
+├── data/
+│   └── guests.json     # 留言数据(首次启动自动生成,三条种子留言)
 ├── css/
 │   └── style.css       # 全站样式(52 KB)
 ├── js/
-│   ├── main.js         # 交互 + 时间轴数据(TIMELINE)+ 留言板/鱼干罐(localStorage)
+│   ├── main.js         # 交互 + 时间轴数据(TIMELINE)+ 留言板(API,失败降级 localStorage)
 │   └── media.js        # 媒体清单:190 张照片 + 24 个视频(由 tools/build_media.py 生成*)
 └── assets/
     ├── favicon.svg
@@ -42,6 +46,41 @@ npx serve .
 
 打开 <http://127.0.0.1:8080/>。直接双击 `index.html` 也能看,但部分浏览器对
 `file://` 下的字体/视频有跨域限制,建议起本地服务。
+
+## 留言板后端(可选,不用数据库)
+
+想让所有人都能留言,就用 `server.js` 起站:它同时托管静态文件和留言接口,
+留言直接写进 `data/guests.json`,不需要装任何依赖,也不需要 MySQL/MongoDB。
+
+```sh
+node server.js            # 默认 http://127.0.0.1:3000
+PORT=8080 node server.js  # 换端口
+```
+
+| 接口 | 说明 |
+| --- | --- |
+| `GET /api/guests` | 返回 `{ ok, total, guests:[{id,name,message,stamp,date,createdAt}] }` |
+| `POST /api/guests` | 提交 `{ name, message, stamp }`,返回 201 与新建的那条 |
+| `GET /api/health` | 存活检查,顺带返回留言条数 |
+
+**规则**:称呼 ≤12 字、留言 ≤120 字、请求体 ≤8 KB、同 IP 10 秒一条 / 每天 40 条、
+最多保留 500 条(超出丢最老的)。写盘用「临时文件 + rename」,断电不会写坏半截 JSON。
+
+可用环境变量:`PORT`、`HOST`、`GUEST_FILE`、`GUEST_MAX`、`GUEST_COOLDOWN`、`GUEST_DAILY`。
+
+**部署提醒**:腾讯云 EdgeOne 的「静态站点直传」没有持久磁盘,函数也不保证写到本地文件,
+所以留言板要跑在**有盘**的机器上(轻量应用服务器 / CVM),前面挂个 Nginx 反代 3000 端口,
+再配 HTTPS 即可。只想放静态页时,页面会自动退回 localStorage,不会报错。
+
+```nginx
+location / {
+  proxy_pass http://127.0.0.1:3000;
+  proxy_set_header Host $host;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+备份就是复制一个文件:`data/guests.json`。
 
 ## 内容怎么改
 
