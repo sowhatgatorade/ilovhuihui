@@ -64,26 +64,30 @@
     return Math.round((next - today) / 86400000);
   }
 
-  function daysAlive(now = new Date()) {
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const born = new Date(BIRTH.getFullYear(), BIRTH.getMonth(), BIRTH.getDate());
-    return Math.round((today - born) / 86400000);
+  function aliveBreakdown(now = new Date()) {
+    let total = Math.floor((now - BIRTH) / 1000);
+    if (total < 0) total = 0;
+    const days = Math.floor(total / 86400);
+    const hh = pad2(Math.floor((total % 86400) / 3600));
+    const mm = pad2(Math.floor((total % 3600) / 60));
+    const ss = pad2(total % 60);
+    return `${days} 天 ${hh}:${mm}:${ss}`;
   }
 
   const ageNowEl = $('#ageNow');
   const birthdayLeftEl = $('#birthdayLeft');
   const ageStageEl = $('#ageStage');
-  const daysAliveEl = $('#daysAlive');
+  const aliveTickerEl = $('#aliveTicker');
 
   function renderAgeLine(now = new Date()) {
     if (ageNowEl) ageNowEl.textContent = ageLong(BIRTH, now);
     if (birthdayLeftEl) birthdayLeftEl.textContent = String(daysUntilNextBirthday(now));
     if (ageStageEl) ageStageEl.textContent = ageShort(BIRTH, now);
-    if (daysAliveEl) daysAliveEl.textContent = String(daysAlive(now));
+    if (aliveTickerEl) aliveTickerEl.textContent = aliveBreakdown(now);
   }
   renderAgeLine();
-  // 页面挂着跨天时(比如挂一整夜)，每分钟自检一次，过了午夜自动更新
-  setInterval(renderAgeLine, 60000);
+  // 每秒跳动；跨天/跨月时其余字段也顺带自动刷新
+  setInterval(renderAgeLine, 1000);
 
   /* ------------------------------------------------------------------ toast */
   const toastEl = $('#toast');

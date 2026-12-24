@@ -361,6 +361,15 @@ footer[id] { scroll-margin-top: 84px; }
   font-weight: 700;
 }
 
+.hero-ticker {
+  margin-top: 6px;
+  font-size: 1rem;
+}
+
+.hero-ticker strong {
+  font-variant-numeric: tabular-nums;
+}
+
 .dot-sep { margin: 0 8px; opacity: 0.5; }
 
 .age-live-dot {
@@ -2540,7 +2549,8 @@ footer[id] { scroll-margin-top: 84px; }
     scroll-behavior: auto !important;
   }
 
-  .marquee-inner { animation: none; }
+  /* 站主要求：横幅条即使系统开了“减少动态效果”也保持滚动 */
+  .marquee-inner { animation: marquee 42s linear infinite !important; }
   .cat-eye { animation: none; }
   .click-paw { display: none; }
 }
