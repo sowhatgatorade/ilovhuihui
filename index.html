@@ -38,6 +38,7 @@
       <a href="#videos">视频</a>
       <a href="#diary">日记</a>
       <a href="#guestbook">留言</a>
+      <a href="#pet">摸灰灰</a>
     </nav>
   </div>
 </header>
@@ -372,6 +373,32 @@
     </div>
   </section>
 
+  <!-- ============ PET THE HUIHUI ============ -->
+  <section class="section pet-section" id="pet" aria-labelledby="petTitle">
+    <div class="wrap">
+      <div class="pet-head reveal">
+        <p class="eyebrow">BONUS / PET THE CAT</p>
+        <h2 id="petTitle">来<span class="hl-dark">摸摸灰灰</span>吧</h2>
+        <p>顺着毛从前往后轻轻撸，或者拉一下尾巴。摸对了它会眯眼打呼，尾巴也会自己晃。</p>
+      </div>
+      <div class="pet-stage" id="petStage" tabindex="0" role="application"
+           aria-label="交互式摸猫区域：移动鼠标或手指抚摸灰灰，按空格摸背，按 T 摸尾巴">
+        <div class="pet-cloth" aria-hidden="true"></div>
+        <canvas id="petCanvas"></canvas>
+        <div class="pet-hint" id="petHint">🐾 顺着背轻轻撸</div>
+        <div class="pet-meter"><span>呼噜值</span><div class="pet-meter-bar"><i id="petMeterFill"></i></div><strong id="petMeterNum">0%</strong></div>
+        <button class="pet-sound" id="petSound" type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button>
+        <div class="pet-pawprint" id="petPaw" aria-hidden="true">🐾</div>
+      </div>
+      <div class="pet-tools">
+        <button type="button" class="pet-tool" data-pet="back">摸背 <span>Space</span></button>
+        <button type="button" class="pet-tool" data-pet="head">摸头</button>
+        <button type="button" class="pet-tool" data-pet="tail">拉尾巴 <span>T</span></button>
+        <button type="button" class="pet-tool" data-pet="rest">让它歇会儿</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ EASTER EGGS ============ -->
   <section class="eggs" id="eggs" aria-labelledby="eggsTitle">
     <div class="wrap">
@@ -453,5 +480,6 @@
 
 <script src="js/media.js" defer></script>
 <script src="js/main.js" defer></script>
+<script src="js/pet.js" defer></script>
 </body>
 </html>
