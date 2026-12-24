@@ -82,6 +82,17 @@ location / {
 
 备份就是复制一个文件:`data/guests.json`。
 
+## 跑测试
+
+```sh
+python tests/test_guest_api.py   # 25 条:接口、校验、限流、并发、持久化、越权
+python tests/test_guest_ui.py    # 19 条:真页面提交、XSS、429 提示、无后端降级
+```
+
+接口用例只用标准库 + 本机 `node`,会自己起服务、跑完把 `data/guests.json` 还原;
+前端用例需要 `pip install playwright && playwright install chromium`。
+两个脚本都会先备份 `data/guests.json`,结束后恢复。
+
 ## 内容怎么改
 
 | 想改什么 | 改哪里 |
