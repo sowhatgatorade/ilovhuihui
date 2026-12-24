@@ -16,6 +16,8 @@
  *   GUEST_MAX=500        最多保留多少条（超出丢最老的）
  *   GUEST_COOLDOWN=10    同一 IP 两次留言最小间隔（秒）
  *   GUEST_DAILY=40       同一 IP 每天最多留言数
+ *   TRUST_PROXY=1        放在 nginx 等反代后面时才开：采信 X-Forwarded-For 作为访客 IP
+ *                        （直连暴露时不要开，否则谁都能伪造 IP 绕过冷却）
  */
 'use strict';
 
@@ -197,9 +199,18 @@ function readBody(req, limit = BODY_MAX) {
   });
 }
 
+/** 默认只认 socket 地址：直连暴露时 XFF 可被伪造，等于绕过冷却与每日额度。
+ *  只有在 nginx / 其它反代后面（TRUST_PROXY=1）才采信 X-Forwarded-For。 */
+const TRUST_PROXY = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
+
 function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim();
+  if (TRUST_PROXY) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (typeof fwd === 'string' && fwd.length) {
+      const first = fwd.split(',')[0].trim();
+      if (first) return first;
+    }
+  }
   return (req.socket && req.socket.remoteAddress) || 'unknown';
 }
 
