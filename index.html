@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ILOVHUI² · 灰灰的小站</title>
+  <meta name="description" content="ILOVHUI² 是焕佳和文卓一起给小猫灰灰做的小站：按年龄往下走的成长时间轴、真实照片墙、会动的小视频、日记，还有一罐小鱼干。">
+  <meta name="theme-color" content="#FBF4E7">
+  <link rel="canonical" href="https://ilovhuihui.ccwu.cc/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="ILOVHUI² · 灰灰的小站">
+  <meta property="og:title" content="ILOVHUI² · 灰灰的小站">
+  <meta property="og:description" content="灰灰的小站：一条从出生开始的年龄时间轴、一面真实照片墙、会动的日常、日记，还有一罐小鱼干。">
+  <meta property="og:url" content="https://ilovhuihui.ccwu.cc/">
+  <meta property="og:image" content="https://ilovhuihui.ccwu.cc/assets/photos/hero.jpg">
+  <meta property="og:image:width" content="1080">
+  <meta property="og:image:height" content="1350">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/fredoka-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+
+<div class="top-anchor" id="top" aria-hidden="true"></div>
+<a class="skip-link" href="#main">跳到主要内容</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="#top" aria-label="ILOVHUI² 首页">ILOVHUI<span>²</span></a>
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav">菜单</button>
+    <nav class="site-nav" id="siteNav" aria-label="主导航">
+      <a href="#profile">档案</a>
+      <a href="#timeline">时间轴</a>
+      <a href="#gallery">照片墙</a>
+      <a href="#videos">视频</a>
+      <a href="#diary">日记</a>
+      <a href="#guestbook">留言</a>
+    </nav>
+  </div>
+</header>
+
+<noscript>
+  <p class="noscript">时间轴和照片墙需要 JavaScript 才能显示，请在浏览器里开启它。</p>
+</noscript>
+
+<main id="main">
+
+  <!-- ============ HERO ============ -->
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="wrap hero-inner">
+      <div class="hero-copy reveal">
+        <p class="eyebrow">WELCOME TO THE LITTLE WORLD OF</p>
+        <h1 id="heroTitle">ILOVHUI<sup>2</sup></h1>
+        <p class="hero-cn">灰灰的小站</p>
+        <p class="hero-lead">一只灰扑扑的小猫，和两个把它放在心尖上的人。</p>
+        <div class="hero-chips" aria-label="灰灰的标签">
+          <span class="chip chip-yellow">金吉拉</span>
+          <span class="chip chip-mint">男孩子</span>
+          <span class="chip chip-pink">2026.05.03 出生</span>
+          <span class="chip chip-sky">会打呼</span>
+        </div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#timeline">沿着时间轴长大 <span aria-hidden="true">→</span></a>
+          <a class="btn btn-ghost" href="#gallery">先看看它的照片</a>
+        </div>
+        <p class="hero-age">
+          现在，灰灰 <strong id="ageNow">7 个月 20 天</strong>
+          <span class="dot-sep" aria-hidden="true">·</span>
+          距 1 岁生日还有 <strong id="birthdayLeft">131</strong> 天
+        </p>
+      </div>
+
+      <div class="hero-art reveal">
+        <figure class="hero-photo">
+          <span class="hero-tape" aria-hidden="true"></span>
+          <img src="assets/photos/hero.jpg" width="1080" height="1350" alt="灰灰端坐在黑色小桌上，正对镜头，身后站着两个玩偶" fetchpriority="high">
+          <figcaption><span>GREY</span><span>本猫</span></figcaption>
+        </figure>
+        <button class="hero-cat" id="heroCat" type="button" aria-label="摸摸灰灰，听它打呼">
+          <svg class="hero-svg" viewBox="190 70 520 520" role="img" aria-label="一只灰色金吉拉猫的插画" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#D2D6DC"/>
+                <stop offset="1" stop-color="#A5ABB4"/>
+              </linearGradient>
+              <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#B9E0AD"/>
+                <stop offset="1" stop-color="#6FA36F"/>
+              </linearGradient>
+            </defs>
+            <circle cx="450" cy="450" r="356" fill="#FFE6A2"/>
+            <circle cx="450" cy="450" r="300" fill="none" stroke="#FFC94D" stroke-width="10" stroke-dasharray="2 30" stroke-linecap="round"/>
+            <circle cx="172" cy="260" r="34" fill="#FFD9C9"/>
+            <circle cx="742" cy="590" r="26" fill="#B9E7DC"/>
+            <path d="M 0 -18 Q 2 -4 18 0 Q 2 4 0 18 Q -2 4 -18 0 Q -2 -4 0 -18 Z" transform="translate(164 520) rotate(10) scale(1.2)" fill="#FF8A5B"/>
+            <path d="M 0 -18 Q 2 -4 18 0 Q 2 4 0 18 Q -2 4 -18 0 Q -2 -4 0 -18 Z" transform="translate(806 300) rotate(0) scale(0.95)" fill="#fff"/>
+            <path d="M 0 -18 Q 2 -4 18 0 Q 2 4 0 18 Q -2 4 -18 0 Q -2 -4 0 -18 Z" transform="translate(640 86) rotate(12) scale(0.8)" fill="#7FD5C0"/>
+            <path d="M 0 18 C -24 0 -28 -20 -14 -26 C -4 -30 0 -24 0 -18 C 0 -24 4 -30 14 -26 C 28 -20 24 0 0 18 Z" transform="translate(178 170) rotate(-14) scale(1.25)" fill="#FF9DB1" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M 0 18 C -24 0 -28 -20 -14 -26 C -4 -30 0 -24 0 -18 C 0 -24 4 -30 14 -26 C 28 -20 24 0 0 18 Z" transform="translate(778 700) rotate(16) scale(1)" fill="#FF8A5B" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round"/>
+            <g transform="translate(120 720) rotate(24) scale(1.5)" fill="#C3A16B" opacity="0.55"><ellipse cx="0" cy="4" rx="16" ry="13"/><ellipse cx="-15" cy="-10" rx="6.5" ry="8"/><ellipse cx="-5" cy="-20" rx="6.5" ry="8"/><ellipse cx="6" cy="-20" rx="6.5" ry="8"/><ellipse cx="16" cy="-10" rx="6.5" ry="8"/></g>
+            <g transform="translate(760 160) rotate(-12) scale(1.2)" fill="#C3A16B" opacity="0.45"><ellipse cx="0" cy="4" rx="16" ry="13"/><ellipse cx="-15" cy="-10" rx="6.5" ry="8"/><ellipse cx="-5" cy="-20" rx="6.5" ry="8"/><ellipse cx="6" cy="-20" rx="6.5" ry="8"/><ellipse cx="16" cy="-10" rx="6.5" ry="8"/></g>
+            <g transform="translate(452 818) scale(1.38 1.38)">
+              <path d="M 78 -68 C 178 -58 212 -150 160 -222 C 145 -244 112 -236 118 -208 C 138 -158 122 -114 66 -114 Z" fill="url(#fur)" stroke="#2B2A26" stroke-width="6" stroke-linejoin="round"/>
+              <path d="M 0 -310 C 78 -310 122 -262 130 -190 C 137 -125 152 -55 140 -14 C 132 8 -132 8 -140 -14 C -152 -55 -137 -125 -130 -190 C -122 -262 -78 -310 0 -310 Z" fill="url(#fur)" stroke="#2B2A26" stroke-width="6" stroke-linejoin="round"/>
+              <rect x="-104" y="-205" width="52" height="195" rx="26" fill="url(#fur)" stroke="#2B2A26" stroke-width="6"/>
+              <rect x="52" y="-205" width="52" height="195" rx="26" fill="url(#fur)" stroke="#2B2A26" stroke-width="6"/>
+              <path d="M -94 -118 L -64 -108 M -94 -84 L -62 -76" stroke="#8E96A1" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+              <path d="M 94 -118 L 64 -108 M 94 -84 L 62 -76" stroke="#8E96A1" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+              <ellipse cx="-78" cy="-12" rx="40" ry="24" fill="#F8F1E5" stroke="#2B2A26" stroke-width="6"/>
+              <ellipse cx="78" cy="-12" rx="40" ry="24" fill="#F8F1E5" stroke="#2B2A26" stroke-width="6"/>
+              <path d="M 0 -302 C 58 -302 86 -250 84 -190 C 82 -138 58 -92 0 -92 C -58 -92 -82 -138 -84 -190 C -86 -250 -58 -302 0 -302 Z" fill="#F8F1E5"/>
+              <g transform="translate(0 -360)">
+                <path d="M -104 -28 L -146 -14 L -110 8 Z" fill="#B9BEC6"/>
+                <path d="M 104 -28 L 146 -14 L 110 8 Z" fill="#B9BEC6"/>
+                <path d="M -100 12 L -138 28 L -102 42 Z" fill="#B9BEC6"/>
+                <path d="M 100 12 L 138 28 L 102 42 Z" fill="#B9BEC6"/>
+                <path d="M -94 -56 L -104 -164 Q -106 -178 -94 -170 L -34 -108 Z" fill="url(#fur)" stroke="#2B2A26" stroke-width="6" stroke-linejoin="round"/>
+                <path d="M 94 -56 L 104 -164 Q 106 -178 94 -170 L 34 -108 Z" fill="url(#fur)" stroke="#2B2A26" stroke-width="6" stroke-linejoin="round"/>
+                <path d="M -83 -76 L -90 -142 L -52 -106 Z" fill="#F3B2AE"/>
+                <path d="M 83 -76 L 90 -142 L 52 -106 Z" fill="#F3B2AE"/>
+                <ellipse cx="0" cy="0" rx="112" ry="102" fill="url(#fur)" stroke="#2B2A26" stroke-width="6"/>
+                <path d="M -24 -82 Q -16 -68 -24 -54" fill="none" stroke="#8E96A1" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+                <path d="M 0 -90 Q 9 -72 0 -54" fill="none" stroke="#8E96A1" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+                <path d="M 24 -82 Q 16 -68 24 -54" fill="none" stroke="#8E96A1" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+                <ellipse cx="-82" cy="22" rx="18" ry="10" fill="#F3B2AE" opacity=".55"/>
+                <ellipse cx="82" cy="22" rx="18" ry="10" fill="#F3B2AE" opacity=".55"/>
+                <g transform="translate(-49 -14) rotate(4)"><g class="cat-eye" data-eye="l">
+                  <ellipse cx="0" cy="0" rx="29" ry="33" fill="#FFFDF6" stroke="#2B2A26" stroke-width="5"/>
+                  <g class="cat-iris">
+                    <circle cx="0" cy="4" r="23" fill="url(#iris)"/>
+                    <ellipse cx="0" cy="4" rx="8.5" ry="20" fill="#2B2A26"/>
+                    <circle cx="-8" cy="-7" r="6" fill="#fff"/>
+                    <circle cx="7" cy="14" r="2.4" fill="#fff" opacity=".9"/>
+                  </g>
+                </g></g>
+                <g transform="translate(49 -14) rotate(-4)"><g class="cat-eye" data-eye="r">
+                  <ellipse cx="0" cy="0" rx="29" ry="33" fill="#FFFDF6" stroke="#2B2A26" stroke-width="5"/>
+                  <g class="cat-iris">
+                    <circle cx="0" cy="4" r="23" fill="url(#iris)"/>
+                    <ellipse cx="0" cy="4" rx="8.5" ry="20" fill="#2B2A26"/>
+                    <circle cx="-8" cy="-7" r="6" fill="#fff"/>
+                    <circle cx="7" cy="14" r="2.4" fill="#fff" opacity=".9"/>
+                  </g>
+                </g></g>
+                <ellipse cx="-23" cy="40" rx="34" ry="27" fill="#F8F1E5"/>
+                <ellipse cx="23" cy="40" rx="34" ry="27" fill="#F8F1E5"/>
+                <path d="M -14 27 Q 0 21 14 27 Q 10 43 0 46 Q -10 43 -14 27 Z" fill="#F3B2AE" stroke="#2B2A26" stroke-width="4" stroke-linejoin="round"/>
+                <path d="M 0 46 L 0 54 M 0 54 Q -12 69 -27 56 M 0 54 Q 12 69 27 56" fill="none" stroke="#2B2A26" stroke-width="4.5" stroke-linecap="round"/>
+                <g stroke="#2B2A26" stroke-width="2.6" stroke-linecap="round" opacity=".75" fill="none">
+                  <path d="M -62 36 L -136 24"/><path d="M -62 47 L -142 47"/><path d="M -62 58 L -134 72"/>
+                  <path d="M 62 36 L 136 24"/><path d="M 62 47 L 142 47"/><path d="M 62 58 L 134 72"/>
+                </g>
+              </g>
+            </g>
+            <ellipse cx="452" cy="824" rx="250" ry="30" fill="#6B5B45" opacity=".18"/>
+          </svg>
+        </button>
+        <span class="sticker sticker-purr" aria-hidden="true">呼噜声<br>24h 营业</span>
+        <div class="purr-bubble" id="purrBubble" aria-hidden="true">呼噜呼噜…</div>
+        <p class="hero-art-hint">点一下左下角的小徽章，听它打呼 <span aria-hidden="true">↗</span></p>
+      </div>
+    </div>
+
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-inner">
+        <span class="marquee-group">灰灰 <i>·</i> 金吉拉 <i>·</i> 男孩子 <i>·</i> 2026.05.03 出生 <i>·</i> 2026.09 到家 <i>·</i> 2026.10 搬家 <i>·</i> 爱喝水 <i>·</i> 爱玩逗猫棒 <i>·</i> 不踩奶了（退休） <i>·</i> 湿粮要埋 <i>·</i></span>
+        <span class="marquee-group">灰灰 <i>·</i> 金吉拉 <i>·</i> 男孩子 <i>·</i> 2026.05.03 出生 <i>·</i> 2026.09 到家 <i>·</i> 2026.10 搬家 <i>·</i> 爱喝水 <i>·</i> 爱玩逗猫棒 <i>·</i> 不踩奶了（退休） <i>·</i> 湿粮要埋 <i>·</i></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PROFILE ============ -->
+  <section class="section profile" id="profile" aria-labelledby="profileTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">01 / PROFILE</p>
+        <h2 id="profileTitle">先认识一下<span class="hl">这位小朋友</span></h2>
+        <p class="section-sub">大名灰灰，身份是猫，职业是被爱。</p>
+      </div>
+
+      <div class="profile-card reveal">
+        <figure class="profile-photo">
+          <span class="tape" aria-hidden="true"></span>
+          <img src="assets/photos/profile.jpg" width="1080" height="1350" alt="灰灰的正脸照，一双大眼睛看着镜头" decoding="async">
+          <figcaption>正脸证件照 · 2026</figcaption>
+          <span class="stamp" aria-hidden="true"><span>认证好猫</span><span>VERIFIED</span><span>2026</span></span>
+        </figure>
+
+        <div class="profile-info">
+          <p class="profile-kicker">HELLO, MY NAME IS</p>
+          <h3>灰灰</h3>
+          <p class="profile-en">GRAY · A LITTLE CHINCHILLA BOY</p>
+          <dl class="facts">
+            <div class="fact"><dt>品种</dt><dd>金吉拉</dd></div>
+            <div class="fact"><dt>性别</dt><dd>男孩子</dd></div>
+            <div class="fact"><dt>毛色</dt><dd>灰色，灰扑扑</dd></div>
+            <div class="fact"><dt>生日</dt><dd>2026.05.03</dd></div>
+            <div class="fact"><dt>到家</dt><dd>2026.09</dd></div>
+            <div class="fact"><dt>搬家</dt><dd>2026.10</dd></div>
+            <div class="fact"><dt>绝育</dt><dd>还没安排</dd></div>
+            <div class="fact"><dt>身份</dt><dd>被焕佳和文卓一起爱着</dd></div>
+          </dl>
+          <p class="profile-note">适应力很强，对纸箱、白色塑料绑带和逗猫棒毫无抵抗力。不是踩奶党，但吃饭和玩耍从不含糊。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TIMELINE ============ -->
+  <section class="section timeline-section" id="timeline" aria-labelledby="timelineTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">02 / GROWTH TIMELINE</p>
+        <h2 id="timelineTitle">灰灰的<span class="hl">成长时间轴</span></h2>
+        <p class="section-sub">从一团灰扑扑的小毛球，长成家里的大爷。跟着年龄往下走。</p>
+      </div>
+
+      <div class="age-rail-wrap reveal">
+        <div class="age-rail" role="list" aria-label="年龄阶段">
+          <div class="stage" role="listitem"><strong>0 天</strong><span>2026.05.03 · 出生</span></div>
+          <div class="stage" role="listitem"><strong>4 个月</strong><span>2026.09 · 到家</span></div>
+          <div class="stage" role="listitem"><strong>5 个月</strong><span>2026.10 · 搬家</span></div>
+          <div class="stage is-now" role="listitem"><strong id="ageStage">7 个月</strong><span>现在 · 爱玩</span></div>
+          <div class="stage" role="listitem"><strong>1 岁</strong><span>2027.05.03 · 生日</span></div>
+        </div>
+      </div>
+
+      <div class="timeline" id="timelineList"><!-- 由 js/main.js 根据 TIMELINE 渲染 --></div>
+    </div>
+  </section>
+
+  <!-- ============ GALLERY ============ -->
+  <section class="section gallery-section" id="gallery" aria-labelledby="galleryTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">03 / PHOTO WALL</p>
+        <h2 id="galleryTitle">灰灰的<span class="hl">照片墙</span></h2>
+        <p class="section-sub">先看一圈精选，再往下翻完整相册。人类的、灰灰的，全都在这里了。</p>
+      </div>
+
+      <div class="filters" id="filters" role="group" aria-label="照片分类"></div>
+      <div class="gallery-grid" id="galleryGrid"><!-- 由 js/main.js 渲染 --></div>
+
+      <div class="archive-block">
+        <div class="archive-head" id="all-photos">
+          <div>
+            <p class="eyebrow">THE FULL ROLL</p>
+            <h3>全部照片 <span class="archive-total" id="archiveTotal">190 张</span></h3>
+          </div>
+          <div class="archive-filters" id="archiveFilters" role="group" aria-label="按主角筛选全部照片"></div>
+        </div>
+        <div class="archive-grid" id="archiveGrid"><!-- 由 js/main.js 渲染 --></div>
+      </div>
+
+      <p class="gallery-note">点开任意一张可以放大，← → 键翻页，Esc 关闭。想看会动的，继续往下走。</p>
+    </div>
+  </section>
+
+  <!-- ============ VIDEOS ============ -->
+  <section class="section video-section" id="videos" aria-labelledby="videoTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">04 / LITTLE MOVIES</p>
+        <h2 id="videoTitle">会动的<span class="hl">灰灰</span></h2>
+        <p class="section-sub">有些可爱是静帧装不下的。按一下播放，都是生活里的原声。</p>
+      </div>
+
+      <div class="video-grid" id="videoGrid"><!-- 由 js/main.js 渲染 --></div>
+      <p class="video-note">有它刷手机的、打呼的、扑拖鞋的，也有手机里存了很久的零碎片段。点开才会播放，不会在页面里自己响。</p>
+
+      <div class="archive-block video-archive" id="all-videos">
+        <div class="archive-head">
+          <div>
+            <p class="eyebrow">THE FULL REEL</p>
+            <h3>全部视频 <span class="archive-total" id="videoTotal">24 段</span></h3>
+          </div>
+        </div>
+        <div class="video-archive-grid" id="videoArchiveGrid"><!-- 由 js/main.js 渲染 --></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DIARY ============ -->
+  <section class="section diary-section" id="diary" aria-labelledby="diaryTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">05 / DIARY</p>
+        <h2 id="diaryTitle">灰灰的<span class="hl">成长日记</span></h2>
+        <p class="section-sub">由本猫口述，两位人类负责记录。</p>
+      </div>
+
+      <div class="diary-book">
+        <div class="diary-notes">
+          <article class="diary-note">
+            <p class="diary-date">2026.09 · 到家日</p>
+            <h3>新地图，已签收</h3>
+            <p>今天换了地图。先闻一圈，再打个呼，就算签收完毕。结论：可以住。</p>
+            <p class="diary-sign">— 灰灰（口述）</p>
+          </article>
+          <article class="diary-note">
+            <p class="diary-date">2026.10 · 搬家</p>
+            <h3>人类搬箱子，我检查箱子</h3>
+            <p>新家也可以住。那张玻璃茶几不错，冰冰凉凉的，我预定了。三块毯子也都试过了，都可以抓。</p>
+            <p class="diary-sign">— 灰灰（口述）</p>
+          </article>
+          <article class="diary-note">
+            <p class="diary-date">2026.12 · 今日总结</p>
+            <h3>又是充实的一天</h3>
+            <p>水喝够了，粮吃完了，逗猫棒玩到喘气。湿粮没吃完，已埋。明天继续。</p>
+            <p class="diary-sign">— 灰灰（口述）</p>
+          </article>
+        </div>
+
+        <aside class="human-note">
+          <span class="tape tape-note" aria-hidden="true"></span>
+          <p class="eyebrow">A NOTE FROM HUMANS</p>
+          <h3>关于踩奶这件事</h3>
+          <p>它以前会在怀里踩奶，一下一下的，软乎乎的。长大以后就不踩了。我们偶尔会想念那个小动作，但更高兴它长成了现在这样理直气壮的大猫。</p>
+          <p class="diary-sign">— 焕佳 &amp; 文卓</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GUESTBOOK ============ -->
+  <section class="section guestbook-section" id="guestbook" aria-labelledby="guestbookTitle">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">06 / GUESTBOOK</p>
+        <h2 id="guestbookTitle">给灰灰<span class="hl">留句话</span></h2>
+        <p class="section-sub">夸它可爱、汇报饭量，或者单纯喵一声，都可以。</p>
+      </div>
+
+      <div class="guestbook-layout">
+        <form class="guest-form reveal" id="guestForm" novalidate>
+          <label class="field">
+            <span>你的称呼</span>
+            <input id="guestName" name="name" type="text" maxlength="12" placeholder="比如：邻居小王" autocomplete="nickname" required>
+          </label>
+
+          <fieldset class="stamp-picker">
+            <legend>带个章</legend>
+            <label><input type="radio" name="stamp" value="🐾" checked><span>🐾</span></label>
+            <label><input type="radio" name="stamp" value="🐟"><span>🐟</span></label>
+            <label><input type="radio" name="stamp" value="🧶"><span>🧶</span></label>
+            <label><input type="radio" name="stamp" value="❤️"><span>❤️</span></label>
+          </fieldset>
+
+          <label class="field">
+            <span>想说的话</span>
+            <textarea id="guestMessage" name="message" rows="3" maxlength="120" placeholder="灰灰，你今天也很可爱。" required></textarea>
+          </label>
+
+          <div class="form-row">
+            <span class="form-count" id="guestCount">0 / 120</span>
+            <p class="form-error" id="guestError" role="alert"></p>
+            <button class="btn btn-primary" type="submit">盖章留言 <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+
+        <div class="guest-list" id="guestList" aria-live="polite" aria-label="留言列表"><!-- 由 js/main.js 渲染 --></div>
+      </div>
+
+      <p class="local-note">这是一面本地演示留言墙：留言只保存在你这台设备的浏览器里（localStorage），不会上传。以后接上后端，再让全世界都来夸它。</p>
+    </div>
+  </section>
+
+  <!-- ============ EASTER EGGS ============ -->
+  <section class="eggs" id="eggs" aria-labelledby="eggsTitle">
+    <div class="wrap">
+      <div class="eggs-head reveal">
+        <p class="eyebrow">07 / EASTER EGGS</p>
+        <h2 id="eggsTitle">藏在页面里的<span class="hl-dark">小彩蛋</span></h2>
+        <p>首屏小徽章里，灰灰的眼睛会跟着鼠标转；在空白处点一下，会留下小爪印。还有两个小按钮，试试看——</p>
+      </div>
+      <div class="egg-actions reveal">
+        <button class="egg-btn" type="button" data-egg="purr" data-icon="😽">
+          <strong>呼噜开关</strong>
+          <span>回到首屏，让灰灰打呼</span>
+        </button>
+        <button class="egg-btn" type="button" data-egg="fish" data-icon="🐟">
+          <strong>小鱼干银行</strong>
+          <span>每次 +1，本机记账</span>
+        </button>
+      </div>
+
+      <!-- hidden-in-plain-sight: the two humans behind the cat -->
+      <div class="egg-humans reveal">
+        <div class="egg-humans-photos" role="group" aria-label="焕佳和文卓的照片">
+          <figure class="egg-snap">
+            <img src="assets/photos/humans-1.jpg" width="800" height="1000" alt="焕佳和文卓在夜里并肩看向镜头的自拍" decoding="async">
+          </figure>
+          <figure class="egg-snap">
+            <img src="assets/photos/humans-2.jpg" width="800" height="1000" alt="焕佳和文卓在路边的另一张夜间自拍，女生在前男生在后" decoding="async">
+          </figure>
+        </div>
+        <div class="egg-humans-copy">
+          <p class="eyebrow">BONUS / THE HUMANS</p>
+          <h3>彩蛋：两个人类</h3>
+          <p>灰灰的两位铲屎官，焕佳和文卓。猫粮、猫砂、纸箱，还有这个站，都是他们一起弄的。</p>
+          <p class="egg-humans-sign">焕佳 <span aria-hidden="true">&amp;</span> 文卓</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <button class="fish-btn" id="fishBtn" type="button" aria-label="给灰灰存一根小鱼干">
+      <span aria-hidden="true">🐟</span> 小鱼干银行 <strong id="fishCount">0</strong>
+    </button>
+    <p class="footer-brand">ILOVHUI<sup>2</sup></p>
+    <p class="footer-line">Made with 猫毛、旧衣服和很多爱。</p>
+    <p class="footer-sign">焕佳 <span aria-hidden="true">&amp;</span> 文卓 <span class="footer-dot" aria-hidden="true">·</span> 2026</p>
+    <a class="back-top" href="#top">回到顶部 <span aria-hidden="true">↑</span></a>
+  </div>
+</footer>
+
+<!-- ============ LIGHTBOX ============ -->
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-backdrop" id="lbBackdrop"></div>
+  <button class="lb-btn lb-close" id="lbClose" type="button" aria-label="关闭预览">×</button>
+  <div class="lb-panel" id="lbPanel" role="dialog" aria-modal="true" aria-label="照片预览" tabindex="-1">
+    <button class="lb-btn lb-prev" id="lbPrev" type="button" aria-label="上一张">←</button>
+    <figure class="lb-figure">
+      <img id="lbImg" src="" alt="">
+      <figcaption><span id="lbCaption"></span><span id="lbCount"></span></figcaption>
+    </figure>
+    <button class="lb-btn lb-next" id="lbNext" type="button" aria-label="下一张">→</button>
+  </div>
+</div>
+
+<!-- ============ VIDEO MODAL ============ -->
+<div class="lightbox video-modal" id="videoModal" hidden>
+  <div class="lb-backdrop" id="vmBackdrop"></div>
+  <button class="lb-btn lb-close" id="vmClose" type="button" aria-label="关闭视频">×</button>
+  <div class="vm-panel" id="vmPanel" role="dialog" aria-modal="true" aria-label="视频播放" tabindex="-1">
+    <video id="vmVideo" controls playsinline preload="metadata"></video>
+    <p class="vm-caption"><strong id="vmTitle"></strong><span id="vmDesc"></span></p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/media.js" defer></script>
+<script src="js/main.js" defer></script>
+</body>
+</html>

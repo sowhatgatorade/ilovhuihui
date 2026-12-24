@@ -1,0 +1,9 @@
+# 镜像工具产物(非网站文件)
+_mirror.ps1
+_mirror_b.ps1
+_download-log.txt
+
+# 系统文件
+Thumbs.db
+Desktop.ini
+.DS_Store
