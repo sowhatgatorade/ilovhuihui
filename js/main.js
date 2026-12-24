@@ -862,6 +862,8 @@
     if (lightboxOpen.value || videoOpen.value) return;
     const target = event.target;
     if (target && target.closest && target.closest('a, button, input, textarea, select, label, [role="button"]')) return;
+    // 撸猫区自己会画爪印，别叠一层全站点击彩蛋
+    if (target && target.closest && target.closest('#petStage')) return;
 
     const now = performance.now();
     if (now - lastPawAt < 140) return;

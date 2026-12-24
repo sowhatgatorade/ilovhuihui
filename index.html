@@ -382,20 +382,94 @@
         <p>顺着毛从前往后轻轻撸，或者拉一下尾巴。摸对了它会眯眼打呼，尾巴也会自己晃。</p>
       </div>
       <div class="pet-stage" id="petStage" tabindex="0" role="application"
+           aria-keyshortcuts="Space T"
+           aria-describedby="petStageDesc"
            aria-label="交互式摸猫区域：移动鼠标或手指抚摸灰灰，按空格摸背，按 T 摸尾巴">
         <div class="pet-cloth" aria-hidden="true"></div>
-        <canvas id="petCanvas"></canvas>
-        <div class="pet-hint" id="petHint">🐾 顺着背轻轻撸</div>
-        <div class="pet-meter"><span>呼噜值</span><div class="pet-meter-bar"><i id="petMeterFill"></i></div><strong id="petMeterNum">0%</strong></div>
+        <!-- 无 JS 降级：脚本没跑起来时画布是空的，用整猫照片顶上；有 JS 时由 CSS 隐藏 -->
+        <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" width="1141" height="845"
+             alt="灰灰趴着抬头看镜头的照片" decoding="async">
+        <canvas id="petCanvas" role="img"
+                aria-label="灰灰趴着的俯视插画：一只张开的手停在被摸的猫背上"
+                aria-describedby="petStageDesc"></canvas>
+        <div class="pet-hint" id="petHint" aria-hidden="true">
+          <span class="pet-hint-pointer">🐾 顺着背轻轻撸</span>
+          <span class="pet-hint-touch">👆 按住猫背，来回拖动</span>
+        </div>
+        <div class="pet-meter" role="group" aria-label="呼噜值">
+          <span aria-hidden="true">呼噜值</span>
+          <div class="pet-meter-bar" id="petMeterBar" role="progressbar"
+               aria-label="呼噜值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="petMeterFill"></i></div>
+          <strong id="petMeterNum" aria-hidden="true">0%</strong>
+        </div>
         <button class="pet-sound" id="petSound" type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button>
         <div class="pet-pawprint" id="petPaw" aria-hidden="true">🐾</div>
       </div>
-      <div class="pet-tools">
+      <div class="pet-tools" role="group" aria-label="摸灰灰的快捷操作">
         <button type="button" class="pet-tool" data-pet="back">摸背 <span>Space</span></button>
         <button type="button" class="pet-tool" data-pet="head">摸头</button>
         <button type="button" class="pet-tool" data-pet="tail">拉尾巴 <span>T</span></button>
         <button type="button" class="pet-tool" data-pet="rest">让它歇会儿</button>
       </div>
+      <!-- 键盘模式提示：触屏环境由 CSS 隐藏（见 style.css「pet stage a11y」小节） -->
+      <p class="pet-kbd-hint" id="petKbdHint">
+        ⌨️ 键盘模式：<kbd>Tab</kbd> 选中上面的画布，<kbd>Space</kbd> 摸背，<kbd>T</kbd> 拉尾巴；也可以用下面的按钮。
+      </p>
+      <p class="pet-fallback-note">摸灰灰需要开启 JavaScript，先看看照片吧。</p>
+      <!-- 读屏专用说明：画布本身没有可读内容，手势规则全靠这段文字 -->
+      <p class="pet-sr-only" id="petStageDesc">这是一张灰灰俯视的互动插画。把指针或手指按在猫背上，顺着毛从左上往右下拖动就能摸它：呼噜值会上升，它会眯眼、耳朵往后贴。按住尾巴拖动可以让尾巴跟着摆动。键盘操作：Tab 到画布后，按空格摸背、按 T 摸尾巴，也可以使用下方的按钮。呼噜值的变化会用语音播报。</p>
+      <!-- 读屏播报区：内容由下方内联脚本按档位节流写入，避免每帧刷新刷屏 -->
+      <p class="pet-sr-only" id="petMeterLive" role="status" aria-live="polite" aria-atomic="true"></p>
+      <script>
+        /* ---- 呼噜值无障碍播报（可选增强，可整段迁移进 js/pet.js） ----
+           只读取 #petMeterNum 的文本，不写入它；aria-valuenow 按 250ms 合并刷新，
+           语音播报按 20% 档位 + 至少 1.2s 间隔，避免 pet.js 每帧更新时读屏软件狂刷。 */
+        (() => {
+          const num = document.getElementById('petMeterNum');
+          const live = document.getElementById('petMeterLive');
+          const bar = document.getElementById('petMeterBar');
+          if (!num || !live || !('MutationObserver' in window)) return;
+          let lastStep = 0;    // 上次播报的档位（0..5）
+          let lastAt = 0;      // 上次播报时间戳
+          let tValue = 0;      // 合并 aria-valuenow 刷新的定时器
+          let tSay = 0;        // 合并播报的定时器
+
+          const now = () => (performance.now ? performance.now() : Date.now());
+          const value = () => {
+            const v = parseInt(num.textContent, 10);
+            return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
+          };
+          const phrase = (v) => {
+            if (v <= 0) return '呼噜值 0%，灰灰在歇着。';
+            if (v >= 80) return '呼噜值 ' + v + '%，灰灰呼噜得很响。';
+            if (v >= 40) return '呼噜值 ' + v + '%，灰灰开始打呼了。';
+            return '呼噜值 ' + v + '%。';
+          };
+          // 进度条语义值：读屏聚焦时按需读取，不需要每次都播报
+          const syncValue = () => {
+            tValue = 0;
+            if (!bar) return;
+            const v = String(value());
+            if (bar.getAttribute('aria-valuenow') !== v) bar.setAttribute('aria-valuenow', v);
+          };
+          // 语音播报：只在跨过 20% 档位时说一句，且两次之间至少隔 1.2s
+          const say = () => {
+            tSay = 0;
+            const v = value();
+            const step = Math.round(v / 20);
+            if (step === lastStep) return;
+            const gap = now() - lastAt;
+            if (gap < 1200) { tSay = setTimeout(say, 1200 - gap); return; }
+            lastStep = step;
+            lastAt = now();
+            live.textContent = phrase(v);
+          };
+          new MutationObserver(() => {
+            if (!tValue) tValue = setTimeout(syncValue, 250); // 合并每帧写入
+            if (!tSay) tSay = setTimeout(say, 400);
+          }).observe(num, { childList: true, characterData: true, subtree: true });
+        })();
+      </script>
     </div>
   </section>
 
@@ -480,6 +554,8 @@
 
 <script src="js/media.js" defer></script>
 <script src="js/main.js" defer></script>
+<script src="js/pet-audio.js" defer></script>
+<script src="js/pet-warp.js" defer></script>
 <script src="js/pet.js" defer></script>
 </body>
 </html>

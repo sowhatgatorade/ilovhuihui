@@ -7,3 +7,9 @@ _download-log.txt
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# 开发/取证产物（不进仓库）
+gemini-3d-kit/
+docs/
+_refs/
+*.zip

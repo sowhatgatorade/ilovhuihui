@@ -2668,3 +2668,142 @@ footer[id] { scroll-margin-top: 84px; }
   .pet-sound { top: 10px; right: 10px; width: 34px; height: 34px; }
   .pet-hint { bottom: 12px; font-size: 0.76rem; }
 }
+
+/* ---------------------------------------------------------------- pet stage a11y + mobile */
+/* 本小节只服务 #pet 互动区：读屏文本、触屏文案、键盘焦点环、窄屏尺寸、减少动态。
+   与上文「pet the huihui」小节配套，不改动其它 section 的任何规则。 */
+
+/* 读屏专用文本：视觉隐藏、仍留在可访问性树里（不要用 display:none） */
+.pet-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 提示文案：指针环境说「撸」，触屏环境说「按住拖动」（切换见下方 hover:none 段） */
+.pet-hint-touch { display: none; }
+
+/* 键盘模式提示（触屏由 hover:none 段隐藏，不占地方） */
+.pet-kbd-hint {
+  max-width: 660px;
+  margin: 12px auto 0;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--ink-soft);
+}
+.pet-kbd-hint kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 1px 6px;
+  margin: 0 1px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--cream);
+  font-family: var(--body);
+  font-size: 0.78rem;
+  color: var(--ink);
+  white-space: nowrap;
+}
+/* 键盘进到画布时提示跟着变橙，标明「现在按键作用在画布上」 */
+.pet-stage:focus-visible ~ .pet-kbd-hint { color: var(--orange-deep); }
+
+/* 焦点环：奶油底上用品红更醒目，另外补一圈柔光，画布区域大也不容易看不见 */
+.pet-stage:focus-visible {
+  outline: 3px solid var(--orange-deep);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 9px rgba(255, 138, 91, 0.22), 0 22px 60px rgba(43, 42, 38, 0.12);
+}
+.pet-sound:focus-visible,
+.pet-tool:focus-visible {
+  outline: 3px solid var(--orange-deep);
+  outline-offset: 2px;
+}
+
+/* 触屏 / 无 hover 环境：文案换成按住拖动，去掉鼠标专属的悬停抬升 */
+@media (hover: none) {
+  .pet-hint-pointer { display: none; }
+  .pet-hint-touch { display: inline; }
+  .pet-tool:hover { transform: none; background: var(--cream); }
+  .pet-tool:active { transform: translateY(1px); background: #fff; }
+}
+/* 纯触屏（粗指针）没有物理键盘，键盘提示就不显示 */
+@media (hover: none) and (pointer: coarse) {
+  .pet-kbd-hint { display: none; }
+}
+
+/* 窄屏：舞台回到与 pet.js 一致的 1517/935 比例（原来的 1.45 会把猫横向压扁约 11%），
+   并用 max-height 兜底，避免小屏上一屏只剩画布 */
+@media (max-width: 639px) {
+  .pet-stage {
+    aspect-ratio: 1517 / 935;
+    max-height: 56vh;
+    max-height: 56svh;
+    border-radius: 20px;
+  }
+  .pet-hint {
+    max-width: calc(100% - 24px);
+    bottom: 12px;
+    padding: 6px 12px;
+    font-size: 0.74rem;
+    line-height: 1.45;
+    white-space: normal;
+    text-align: center;
+  }
+  .pet-meter { gap: 6px; padding: 4px 9px; font-size: 0.68rem; }
+  .pet-meter-bar { width: 44px; }
+  .pet-sound { width: 38px; height: 38px; font-size: 1rem; }
+  .pet-tools { gap: 8px; }
+  .pet-tool { min-height: 44px; padding: 8px 16px; font-size: 0.86rem; }
+  .pet-kbd-hint { margin-top: 10px; font-size: 0.76rem; }
+}
+
+/* 减少动态：去掉台布上的柔光斑与爪印弹出，进度条/提示不再过渡。
+   画布内部的白色光斑与呼噜弧由 pet.js 绘制，需主智能体在 JS 里配合（见 docs/pet-mobile-a11y.md）。 */
+@media (prefers-reduced-motion: reduce) {
+  .pet-cloth {
+    background:
+      repeating-linear-gradient(90deg, rgba(120, 100, 75, 0.025) 0 2px, transparent 2px 5px),
+      repeating-linear-gradient(0deg, rgba(120, 100, 75, 0.025) 0 2px, transparent 2px 5px);
+  }
+  .pet-pawprint,
+  .pet-pawprint.is-pop { display: none; animation: none; }
+  .pet-hint,
+  .pet-tool,
+  .pet-meter-bar i { transition: none; }
+}
+
+/* 无 JS 降级：画布是空的，改用整猫照片；同时收起只有脚本才能驱动的控件，避免点了没反应 */
+.pet-fallback,
+.pet-fallback-note { display: none; }
+html:not(.js) .pet-fallback {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px 10px 34px;
+}
+html:not(.js) .pet-hint,
+html:not(.js) .pet-meter,
+html:not(.js) .pet-sound,
+html:not(.js) .pet-tools,
+html:not(.js) .pet-kbd-hint { display: none; }
+html:not(.js) .pet-fallback-note {
+  display: block;
+  max-width: 520px;
+  margin: 14px auto 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+html:not(.js) .pet-stage { cursor: default; }
