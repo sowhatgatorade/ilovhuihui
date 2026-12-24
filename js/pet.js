@@ -19,17 +19,40 @@
 
   const W = 1517, H = 935;
   // 身体与尾巴在裁剪图(1147x836)中的原比例坐标 → 画布坐标
-  const BODY = { x: 250, y: 95, w: 1010, h: 736 };
-  const TAIL = { x: 90, y: 70, w: 660, h: 275, pivotX: 720, pivotY: 305 };
-  const HEAD = { x: 1030, y: 430, r: 190 };
+  const BODY = { x: 250, y: 95, w: 1010, h: 748 };
+  const TAIL = { x: 250, y: 95, w: 685, h: 248, pivotX: 880, pivotY: 280 };
+  const HEAD = { x: 900, y: 420, r: 235 };
   // 真实照片里的眼睛位置（画布世界坐标）
-  const EYE_L = { x: 853, y: 363, rx: 27, ry: 30, a: -0.12 };
-  const EYE_R = { x: 949, y: 464, rx: 27, ry: 30, a: -0.12 };
+  const EYE_L = { x: 855, y: 350, rx: 27, ry: 30, a: -0.12 };
+  const EYE_R = { x: 958, y: 432, rx: 27, ry: 30, a: -0.12 };
 
   const bodyImg = new Image();
   const tailImg = new Image();
   let ready = false;
   let dpr = 1;
+
+  // 真实手部素材（开掌 hand / 握掌 grip）
+  const HAND_OPEN_SRC = 'assets/illustrations/huihui-hand.webp';
+  const HAND_GRIP_SRC = 'assets/illustrations/huihui-grip.webp';
+  // 素材坐标里「指尖接触点」的位置与在舞台上的绘制宽度
+  const HAND_OPEN_TIP = { x: 104, y: 64, w: 322 };
+  const HAND_GRIP_TIP = { x: 150, y: 168, w: 282 };
+  let handOpen = null, handGrip = null, handOpenShadow = null, handGripShadow = null;
+
+  // 用素材 alpha 生成一层预模糊的接触阴影，避免每帧 filter 掉帧
+  function shadowOf(img) {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.filter = 'blur(7px)';
+    g.drawImage(img, 0, 0);
+    g.filter = 'none';
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = 'rgba(38,30,22,0.62)';
+    g.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
 
   function loadImage(src) {
     return new Promise((res, rej) => {
@@ -47,6 +70,15 @@
     tailImg.src = t.src;
     ready = true;
     resize();
+  }).catch(() => {});
+
+  Promise.all([
+    loadImage(HAND_OPEN_SRC),
+    loadImage(HAND_GRIP_SRC)
+  ]).then(([o, g]) => {
+    handOpen = o; handGrip = g;
+    handOpenShadow = shadowOf(o);
+    handGripShadow = shadowOf(g);
   }).catch(() => {});
 
   function resize() {
@@ -75,6 +107,7 @@
     breath: 0,
     time: 0,
     pawX: 0, pawY: 0, pawAlpha: 0,
+    tilt: 0, press: 0,
     auto: null, autoUntil: 0
   };
 
@@ -182,6 +215,9 @@
   function pointerMove(e) {
     const p = toWorld(e);
     state.lastX = state.px; state.lastY = state.py;
+    const dx = p.x - state.lastX;
+    const want = Math.max(-0.05, Math.min(0.05, dx * 0.0016));
+    state.tilt += (want - state.tilt) * 0.28;
     state.px = p.x; state.py = p.y;
     state.over = true;
     state.pawX = p.x; state.pawY = p.y; state.pawAlpha = 1;
@@ -243,36 +279,31 @@
     ctx.restore();
   }
 
+  // 真实手部照片（开掌抚摸 / 握掌抓尾），按指尖接触点定位
   function drawHand(x, y, alpha) {
     if (alpha <= 0.01) return;
+    const grip = state.tailGrab && state.down && handGrip;
+    const img = grip ? handGrip : handOpen;
+    const shadow = grip ? handGripShadow : handOpenShadow;
+    const anchor = grip ? HAND_GRIP_TIP : HAND_OPEN_TIP;
+    if (!img) return;
+
+    const k = anchor.w / img.width;
+    const w = img.width * k, h = img.height * k;
+    const ax = anchor.x * k, ay = anchor.y * k;
+
     ctx.save();
-    ctx.globalAlpha = alpha * 0.94;
-    ctx.translate(x + 34, y + 24);
-    ctx.rotate(-0.42);
-    // 阴影
-    ctx.fillStyle = 'rgba(43,42,38,0.13)';
-    ctx.beginPath(); ctx.ellipse(-48, 44, 96, 34, 0, 0, Math.PI * 2); ctx.fill();
-    // 袖口
-    ctx.fillStyle = '#f4d88a';
-    ctx.beginPath(); ctx.roundRect(-290, 8, 130, 66, 16); ctx.fill();
-    ctx.strokeStyle = '#e8b95e'; ctx.lineWidth = 3; ctx.stroke();
-    // 手臂
-    const arm = ctx.createLinearGradient(0, 12, 0, 68);
-    arm.addColorStop(0, '#e6b79b'); arm.addColorStop(1, '#c99073');
-    ctx.fillStyle = arm;
-    ctx.beginPath(); ctx.moveTo(-165, 12); ctx.lineTo(-30, 6); ctx.lineTo(-24, 64); ctx.lineTo(-165, 72); ctx.closePath(); ctx.fill();
-    // 手掌
-    ctx.fillStyle = '#e8bba0';
-    ctx.beginPath(); ctx.ellipse(10, 34, 62, 42, 0, 0, Math.PI * 2); ctx.fill();
-    // 四指
-    for (let i = 0; i < 4; i++) {
-      const fx = -8 + i * 20, fy = -6 - i * 2;
-      ctx.beginPath(); ctx.roundRect(fx, fy - 44, 17, 52, 9); ctx.fill();
+    ctx.translate(x, y);
+    ctx.rotate(state.tilt);
+    // 按压时手指微微压扁，像真的陷进毛里
+    ctx.scale(1 + state.press * 0.022, 1 - state.press * 0.03);
+
+    if (shadow) {
+      ctx.globalAlpha = alpha * (0.30 + state.press * 0.34);
+      ctx.drawImage(shadow, -ax + 10, -ay + 16, w, h);
     }
-    // 拇指
-    ctx.save(); ctx.translate(-40, 20); ctx.rotate(-0.7);
-    ctx.beginPath(); ctx.roundRect(0, -20, 20, 48, 10); ctx.fill();
-    ctx.restore();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, -ax, -ay, w, h);
     ctx.restore();
   }
 
@@ -316,11 +347,14 @@
     state.earFlat = Math.max(0, state.earFlat - dt * 0.45);
     state.squint = Math.max(0, state.squint - dt * 0.4);
     if (!state.down) state.pawAlpha = Math.max(0, state.pawAlpha - dt * 2.2);
+    const pressTarget = state.down ? 1 : 0;
+    state.press += (pressTarget - state.press) * Math.min(1, dt * 9);
+    if (!state.down) state.tilt += (0 - state.tilt) * Math.min(1, dt * 5);
     if (state.tailGrab) {
       state.tailVel *= 0.7;
     } else {
       // 尾巴弹簧 + 自发摆动
-      const sway = Math.sin(state.time * (1.3 + state.purr * 1.9)) * (0.035 + state.purr * 0.09);
+      const sway = Math.sin(state.time * (1.3 + state.purr * 1.9)) * (0.012 + state.purr * 0.055);
       const acc = (sway - state.tailAng) * 26 - state.tailVel * 5.5;
       state.tailVel += acc * dt;
       state.tailAng += state.tailVel * dt;
@@ -343,19 +377,20 @@
     ctx.beginPath(); ctx.ellipse(760, 735, 470, 115, -0.03, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // 呼吸微缩放（身体）
-    ctx.save();
+    // 呼吸微缩放（身体与尾巴共用同一变换，避免两层错位出现重影）
     const s = 1 + (state.breath - 0.5) * 0.006;
-    ctx.translate(BODY.x + BODY.w / 2, BODY.y + BODY.h / 2);
+    const cx = BODY.x + BODY.w / 2, cy = BODY.y + BODY.h / 2;
+    ctx.save();
+    ctx.translate(cx, cy);
     ctx.scale(s, s);
-    ctx.drawImage(bodyImg, -BODY.w / 2, -BODY.h / 2, BODY.w, BODY.h);
-    ctx.restore();
-
+    ctx.translate(-cx, -cy);
+    ctx.drawImage(bodyImg, BODY.x, BODY.y, BODY.w, BODY.h);
     // 尾巴层（绕根部旋转）
     ctx.save();
     ctx.translate(TAIL.pivotX, TAIL.pivotY);
     ctx.rotate(state.tailAng);
     ctx.drawImage(tailImg, TAIL.x - TAIL.pivotX, TAIL.y - TAIL.pivotY, TAIL.w, TAIL.h);
+    ctx.restore();
     ctx.restore();
 
     // 保留真实眼睛，只在高呼噜值时叠柔和眯眼弧
