@@ -1,0 +1,76 @@
+[Unit]
+# 灰灰的小站 · FastAPI 版后端（灰度对照）
+#
+# ★★★ 启用前必须由 lead 确认 ★★★
+#   这份 unit 只是"装好放在这儿"，不要自己 systemctl enable/start。
+#   线上 80 目前还是 Node 版 huihui.service 在扛，两个服务都写同一个
+#   /root/huihui/data/guests.json 时，后写的会整份覆盖先写的（已实测丢数据）。
+#   切流顺序：先 systemctl stop huihui → 再 systemctl start huihui-api。
+#
+# 端口刻意选 8090：不占 80（Node 版对外）、不占 8080（README 里本地预览用）。
+# 对外怎么暴露由 nginx 决定，这个进程只听 127.0.0.1。
+Description=灰灰的小站 · FastAPI 版后端（127.0.0.1:8090，灰度；启用需 lead 确认）
+Documentation=file:///root/huihui/docs/swarm/fastapi.md
+
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/root/huihui
+
+# 不缓冲 stdout，journalctl 才看得到启动日志
+Environment=PYTHONUNBUFFERED=1
+# 站点目录是只读的（见下面的 ProtectSystem），别让 Python 往 api/ 里写 __pycache__
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+Environment=HOST=127.0.0.1
+Environment=PORT=8090
+Environment=GUEST_FILE=/root/huihui/data/guests.json
+# 前面挂 nginx 时才设 1，靠 X-Forwarded-For 拿访客 IP；直连 8090 时开着等于把冷却白送
+Environment=TRUST_PROXY=0
+
+# ---- 可选加速层（server.js 做不了、只能由 Python 补的那三件）----
+# ACCEL=1（默认值）：多出三个只读/同义路由，路由表是 Node 的超集
+#   GET  /api/guestbook        与 /api/guests 完全同义（同一份 store、同一套校验文案）
+#   POST /api/guestbook        同上
+#   GET  /api/guestbook/image  把最新留言画成 1200×630 分享卡（png/jpg/webp，?w= ?h= ?limit=）
+#   GET  /api/media            素材索引：js/media.js 清单 + 磁盘存在性核对（?format=js 还原原文）
+# ACCEL=0：这三个路径重新变成 404/405，响应跟 Node 一模一样 —— 回滚时改这一行再重启即可。
+Environment=ACCEL=1
+
+# 分享卡要用 Pillow 和中文字体（都在镜像里，字体是 assets/fonts/ZCOOLKuaiLe-Regular.ttf）：
+#   /root/huihui-venv/bin/pip install -i https://pypi.tuna.tsinghua.edu.cn/simple pillow
+# 没装 Pillow 时**只有** /api/guestbook/image 回 503 人话，其余接口不受影响；
+# /api/media 纯 stdlib，不依赖 Pillow。两者都只读：不写 data/、不写静态目录。
+# 加速层的两个缓存（分享卡 bytes、素材索引）都只在内存里，重启即清空，不产生磁盘文件。
+# 因此下面的 ProtectSystem=strict + ReadWritePaths=/root/huihui/data 不需要为它放宽。
+
+# 落盘默认 fsync（掉电不丢最后几条）。想复刻 Node 的低延迟就取消下一行注释：
+# Environment=GUEST_FSYNC=0
+
+# 访问日志默认关（和 Node 版一致，查日志看 nginx）。排查时改成 1 再重启。
+# Environment=ACCESS_LOG=1
+
+ExecStart=/root/huihui-venv/bin/python /root/huihui/api/main.py
+
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+# SIGINT 让 uvicorn 走优雅退出（等同 Ctrl+C），别用 SIGTERM 打断大文件传输
+KillSignal=SIGINT
+
+# ---- 加固：整机只读，只放开要写的那一个目录 ----
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/root/huihui/data
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

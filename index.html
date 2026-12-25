@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -19,7 +19,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/fonts/fredoka-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/desktop-pet.css">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -556,6 +557,22 @@
 <script src="js/main.js" defer></script>
 <script src="js/pet-audio.js" defer></script>
 <script src="js/pet-warp.js" defer></script>
+<script src="js/fur-fibre.js" defer></script>
+<script src="js/fur-surface.js" defer></script>
+<script src="js/soft-body.js" defer></script>
 <script src="js/pet.js" defer></script>
+<script>window.DESKTOP_PET_CONFIG = { skin: '3d' };</script>
+<script>
+  // 桌面浮宠是另一套玩法，网页上用不到，素材还有 8MB。
+  // 只在 ?desktoppet=1 时才去加载，免得每次打开都在控制台刷 404。
+  (function () {
+    if (!/[?&]desktoppet=1/.test(location.search)) return;
+    ['js/desktop-pet-lines.js', 'js/desktop-pet-audio.js', 'js/desktop-pet.js'].forEach(function (src) {
+      var el = document.createElement('script');
+      el.src = src; el.defer = true;
+      document.body.appendChild(el);
+    });
+  })();
+</script>
 </body>
 </html>

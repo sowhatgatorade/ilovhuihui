@@ -37,6 +37,10 @@
 
   const Warp = window.HuiHuiWarp || null;
   const Purr = window.HuiHuiPurr || null;
+  // v5 引擎（可选，缺失即退回 v2 画法）
+  const Fibre = window.HuiHuiFurFibre || null;
+  const Surf = window.HuiHuiFurSurface || null;
+  const Soft = window.HuiHuiSoftBody || null;
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   let ready = false, dpr = 1, viewW = 0;
@@ -44,6 +48,15 @@
   let handOpen = null, handGrip = null;
   let shadowSoftO = null, shadowHardO = null, shadowSoftG = null, shadowHardG = null;
   let warp = null;
+  let fur = null, soft = null, furCanvas = null, furDpr = 0;
+const FUR_COLS = 56, FUR_ROWS = 42;
+// 毛流位移整体幅度；URL 上带 ?bend=x 可现场调，方便对比截图
+const BEND = (() => {
+  const v = parseFloat(new URLSearchParams(location.search).get('bend'));
+  return isFinite(v) && v > 0 ? Math.min(2, Math.max(0.05, v)) : 0.30;
+})();
+// 调试开关：?nolift=1 关掉抬毛+打光，?nolight=1 只关打光（定位视觉问题用）
+const DBG = new URLSearchParams(location.search);
 
   /* ---------- 素材工具 -------------------------------------------------- */
   function makeCanvas(w, h) {
@@ -93,6 +106,7 @@
     ready = true;
     resize();
     buildTailMask();
+    buildFur();
   }).catch(() => {});
 
   Promise.all([loadImage('assets/illustrations/huihui-hand.webp'),
@@ -118,6 +132,7 @@
     view.oy = (canvas.height - H * s) / 2;
     ctx.setTransform(s, 0, 0, s, view.ox, view.oy);
     if (warp) { try { warp.resize(W, H, dpr); } catch (err) {} }
+    if (fur && dpr !== furDpr) resizeFur();
   }
   window.addEventListener('resize', resize);
   if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
@@ -534,6 +549,119 @@
     ctx.restore();
   }
 
+  /* ---------- v5：毛流着色 + 压力软体 ---------------------------------- */
+  // 分工：soft-body 只算网格（身体局部像素），fur-surface 只负责把照片画成毛，
+  // 两者都用 BODY 局部坐标，最后由 2D canvas 一次性贴回来 —— 图层逻辑与 v2 完全一致。
+  function buildFur() {
+    if (!Surf || !Soft) return;
+    try {
+      furCanvas = makeCanvas(BODY.w * dpr, BODY.h * dpr);
+      // 毛流贴图：能从照片反算就反算，反算失败让 fur-surface 自己造一张中性的
+      let fb = null;
+      if (Fibre && typeof Fibre.build === 'function') {
+        try {
+          fb = Fibre.build({ source: bodyImg, width: BODY.w, height: BODY.h, longCoat: true, seed: 7 });
+          if (fb && fb.fibres) dampFibreEdges(fb);
+        } catch (err) { fb = null; }
+      }
+      fur = Surf.create({
+        canvas: furCanvas, img: bodyImg,
+        width: BODY.w, height: BODY.h, dpr: dpr,
+        cols: FUR_COLS, rows: FUR_ROWS, longCoat: true,
+        // 毛流位移幅度（UV）。默认值太大，会把照片里的高反差边（比如爪子和绒毛的交界）
+        // 拉成"撕纸/重影"，所以整体压到 0.30；?bend=0.6 可临时放大对比。
+        bend: BEND,
+        fibres: (!DBG.get('nofibre') && fb && fb.fibres) ? { data: fb.fibres, w: fb.width, h: fb.height } : null
+      });
+      if (!fur) return;
+      soft = Soft.create({
+        cols: FUR_COLS, rows: FUR_ROWS,
+        width: BODY.w, height: BODY.h,
+        stiffness: 0.88, iterations: 3
+      });
+      furDpr = dpr;
+      fur.setMesh(soft.vertices());
+      fur.setLift(DBG.get('nolift') ? null : soft.lift());
+      fur.render();
+      stage.dataset.engine = fur.isGL === false ? 'fur-soft' : 'fur-gl';
+    } catch (err) {
+      fur = null; soft = null;
+      stage.dataset.engine = 'fur-err: ' + (err && err.message || err);
+    }
+  }
+  function resizeFur() {
+    if (!fur) return;
+    try {
+      furCanvas.width = Math.max(1, Math.round(BODY.w * dpr));
+      furCanvas.height = Math.max(1, Math.round(BODY.h * dpr));
+      fur.resize(BODY.w, BODY.h, dpr);
+      furDpr = dpr;
+      if (soft) fur.setMesh(soft.vertices());
+    } catch (err) {}
+  }
+  // 毛流贴图的 UV 偏移在轮廓处会把照片边缘拖出重影（白爪边最明显）。
+  // 用模糊后的 alpha 当"离轮廓多远"的尺子，轮廓附近把侧偏压掉，体内不动；
+  // 同时整体收一档幅度——照片级贴图上偏移超过约 7px 一定会看到重影。
+  function dampFibreEdges(fb) {
+    const w = fb.width | 0, h = fb.height | 0;
+    if (!w || !h || !fb.fibres) return;
+    let soft = null;
+    try {
+      const c = makeCanvas(w, h);
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (!g) return;
+      g.filter = 'blur(9px)';
+      g.drawImage(bodyImg, 0, 0, w, h);
+      g.filter = 'none';
+      soft = g.getImageData(0, 0, w, h).data;
+    } catch (err) { return; }
+    const f = fb.fibres;
+    for (let i = 0, n = w * h; i < n; i++) {
+      // 体内≈1，轮廓/尾巴洞边缘≈0.5，体外→0。带宽要够（尾巴洞是不会被涂掉的透明区，
+      // 只压 2px 的话偏移照样把不透明像素扫进洞里，看起来就是"重影描边"）
+      const a = soft[i * 4 + 3] / 255;
+      const att = clamp((a - 0.50) / 0.34, 0, 1);
+      const k = att * att * (3 - 2 * att) * 0.62;    // 0.62：整体幅度收到原来的六成
+      f[i * 4 + 1] = Math.round(128 + (f[i * 4 + 1] - 128) * k);
+      f[i * 4 + 2] = Math.round(128 + (f[i * 4 + 2] - 128) * k);
+    }
+  }
+
+  // 返回 true 表示这一帧的身体已经由毛流层画掉
+  function drawFur(dt, cam, contact) {
+    if (DBG.get('nofur')) return false;
+    if (!fur || !soft) return false;
+    try {
+      if (contact) {
+        soft.press(
+          contact.x - BODY.x, contact.y - BODY.y,
+          contact.radius * 0.9,
+          0.62 + 0.72 * contact.strength
+        );
+      }
+      soft.step(dt);
+      fur.setMesh(soft.vertices());
+      fur.setLift(DBG.get('nolift') ? null : soft.lift());
+      // 光源＝指尖：手在猫身上时最亮，抬起来只剩环境光。
+      // 着色器里 rgb *= (1+body)，strength 超过 0.4 就整片过曝成白斑，所以给得很克制。
+      const lx = state.pawX - BODY.x, ly = state.pawY - BODY.y;
+      const lit = state.over
+        ? 0.05 + 0.13 * state.pressure * (0.45 + 0.55 * state.glide)
+        : 0.03;
+      fur.setLight(lx, ly, (DBG.get('nolift') || DBG.get('nolight')) ? 0 : lit);
+      fur.render();
+      ctx.save();
+      ctx.translate(cxOf(), cyOf());
+      ctx.scale(cam.scale, cam.scale);
+      ctx.translate(-cxOf(), -cyOf());
+      ctx.drawImage(furCanvas, BODY.x, BODY.y, BODY.w, BODY.h);
+      ctx.restore();
+      return true;
+    } catch (err) { fur = null; soft = null; return false; }
+  }
+  const cxOf = () => BODY.x + BODY.w / 2;
+  const cyOf = () => BODY.y + BODY.h / 2;
+
   /* ---------- 主循环 ---------------------------------------------------- */
   let last = 0;
   function tick(ms) {
@@ -659,24 +787,38 @@
       radius: 132
     } : null;
 
-    const drewBody = warp && (() => {
+    // 尾巴先画：身体永远压在尾巴上面
+    let drewTail = false;
+    if (warp && !DBG.has('notail')) {
+      try {
+        warp.drawTail(ctx, { tx: cam.tx, ty: cam.ty, scale: cam.scale, alpha: 1, tailAngle: state.tailAng, pivotX: TAIL.pivotX, pivotY: TAIL.pivotY });
+        drewTail = true;
+      } catch (err) { drewTail = false; }
+    }
+
+    // 身体：毛流层优先 → 网格变形 → 原图，缺哪层补哪层，绝不叠画两遍
+    let drewBody = drawFur(dt, cam, contact);
+    if (!drewBody && warp && !DBG.has('nobody')) {
       try {
         warp.drawBody(ctx, { tx: cam.tx, ty: cam.ty, scale: cam.scale, alpha: 1, contact: contact });
-        warp.drawTail(ctx, { tx: cam.tx, ty: cam.ty, scale: cam.scale, alpha: 1, tailAngle: state.tailAng, pivotX: TAIL.pivotX, pivotY: TAIL.pivotY });
-        return true;
-      } catch (err) { return false; }
-    })();
+        drewBody = true;
+      } catch (err) { drewBody = false; }
+    }
 
-    if (!drewBody) {
+    if (DBG.has('notail')) drewTail = true;
+    if (DBG.has('nobody')) drewBody = true;
+    if (!drewBody || !drewTail) {
       // 降级：没有变形模块时保持 v1 的画法
       ctx.save();
       ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
-      ctx.drawImage(bodyImg, BODY.x, BODY.y, BODY.w, BODY.h);
-      ctx.save();
-      ctx.translate(TAIL.pivotX, TAIL.pivotY);
-      ctx.rotate(state.tailAng);
-      ctx.drawImage(tailImg, TAIL.x - TAIL.pivotX, TAIL.y - TAIL.pivotY, TAIL.w, TAIL.h);
-      ctx.restore();
+      if (!drewBody) ctx.drawImage(bodyImg, BODY.x, BODY.y, BODY.w, BODY.h);
+      if (!drewTail) {
+        ctx.save();
+        ctx.translate(TAIL.pivotX, TAIL.pivotY);
+        ctx.rotate(state.tailAng);
+        ctx.drawImage(tailImg, TAIL.x - TAIL.pivotX, TAIL.y - TAIL.pivotY, TAIL.w, TAIL.h);
+        ctx.restore();
+      }
       ctx.restore();
     }
 

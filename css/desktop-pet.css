@@ -1,0 +1,185 @@
+/* ==========================================================================
+   灰灰桌宠 · desktop-pet.css
+   气泡 / 右键菜单 / 召回按钮 / 拖动光标。站点其它样式一律不动。
+   ========================================================================== */
+
+#hhp-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 70;
+  transition: opacity 0.45s ease;
+  will-change: opacity;
+}
+
+/* 悬停在灰灰身上时给个抓手提示（不覆盖链接自身的 cursor） */
+html.hhp-over,
+html.hhp-over #hhp-canvas {
+  cursor: grab;
+}
+html.hhp-dragging,
+html.hhp-dragging #hhp-canvas,
+html.hhp-dragging * {
+  cursor: grabbing;
+}
+html.hhp-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------------------------------------------------------------- 气泡 */
+.hhp-bubble {
+  position: fixed;
+  z-index: 76;
+  max-width: 190px;
+  padding: 9px 13px 10px;
+  border: 1.5px solid var(--ink, #2b2a26);
+  border-radius: 16px 16px 16px 5px;
+  background: var(--cream, #fffdf7);
+  color: var(--ink, #2b2a26);
+  font-family: var(--body, "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-size: 13.5px;
+  line-height: 1.45;
+  letter-spacing: 0.2px;
+  box-shadow: 0 6px 0 rgba(43, 42, 38, 0.08), 0 12px 26px rgba(43, 42, 38, 0.1);
+  transform: translate(-50%, -100%) rotate(-1.4deg) scale(0.86);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.34, 1.4, 0.64, 1), visibility 0.18s;
+}
+.hhp-bubble.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -100%) rotate(-1.4deg) scale(1);
+}
+.hhp-bubble::after {
+  content: "";
+  position: absolute;
+  left: var(--tail, 22px);
+  bottom: -7px;
+  width: 11px;
+  height: 11px;
+  background: var(--cream, #fffdf7);
+  border-right: 1.5px solid var(--ink, #2b2a26);
+  border-bottom: 1.5px solid var(--ink, #2b2a26);
+  transform: rotate(45deg) skew(6deg, 6deg);
+  border-radius: 0 0 3px 0;
+}
+
+/* ------------------------------------------------------------ 右键菜单 */
+.hhp-menu {
+  position: fixed;
+  z-index: 77;
+  min-width: 138px;
+  padding: 7px;
+  border: 1.5px solid var(--ink, #2b2a26);
+  border-radius: 15px;
+  background: var(--cream, #fffdf7);
+  box-shadow: 0 8px 0 rgba(43, 42, 38, 0.07), 0 16px 34px rgba(43, 42, 38, 0.13);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px) scale(0.97);
+  transition: opacity 0.14s ease, transform 0.16s ease, visibility 0.14s;
+}
+.hhp-menu.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+.hhp-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink, #2b2a26);
+  font-family: var(--body, "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.hhp-menu-item:hover,
+.hhp-menu-item:focus-visible {
+  background: rgba(255, 138, 91, 0.16);
+  color: var(--orange-deep, #b8431e);
+  outline: none;
+}
+.hhp-menu-item + .hhp-menu-item {
+  margin-top: 1px;
+}
+.hhp-menu-note {
+  margin: 6px 4px 2px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line, rgba(43, 42, 38, 0.16));
+  color: var(--ink-soft, #5f584d);
+  font-family: var(--body, "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+}
+
+/* ------------------------------------------------------------ 召回按钮 */
+.hhp-recall {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 76;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1.5px solid var(--ink, #2b2a26);
+  border-radius: 50%;
+  background: var(--cream, #fffdf7);
+  box-shadow: 0 4px 0 rgba(43, 42, 38, 0.1);
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.hhp-recall[hidden] {
+  display: none;
+}
+.hhp-recall:hover {
+  transform: translateY(-2px) rotate(-6deg);
+  box-shadow: 0 6px 0 rgba(43, 42, 38, 0.12);
+}
+.hhp-recall svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--ink, #2b2a26);
+  opacity: 0.72;
+}
+
+/* ------------------------------------------------------ 手机 / 无障碍 */
+@media (max-width: 720px) {
+  .hhp-bubble {
+    max-width: 160px;
+    font-size: 12.5px;
+    padding: 8px 11px 9px;
+  }
+  .hhp-menu {
+    min-width: 126px;
+  }
+  .hhp-menu-item {
+    padding: 9px 10px;
+    font-size: 13.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hhp-canvas,
+  .hhp-bubble,
+  .hhp-menu,
+  .hhp-recall {
+    transition: none !important;
+  }
+  .hhp-bubble {
+    transform: translate(-50%, -100%) rotate(-1.4deg);
+  }
+  .hhp-recall:hover {
+    transform: none;
+  }
+}
