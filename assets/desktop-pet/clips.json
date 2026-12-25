@@ -1,0 +1,303 @@
+{
+  "meta": {
+    "version": 1,
+    "owner": "motion-data",
+    "units": { "t": "ms", "dx": "fraction of reference height (down = +y)", "dy": "fraction of reference height (down = positive)", "sx": "scale", "sy": "scale", "rot": "degrees (clockwise positive)" },
+    "notes": "Key easing: the clip-level `ease` is the default for every segment; a key may carry its own `ease` to override the segment ENDING at it (see jump / land). Pose anchoring: (cx*w, feet) is pinned to the ground point, so sx/sy squash grows/shrinks around the floor contact -- that is why landing compression never needs a matching dy."
+  },
+
+  "poseFallback": {
+    "walk_a": "K1",
+    "walk_b": "K1",
+    "groom": "K3",
+    "yawn": "K4",
+    "eat_down": "K2",
+    "eat_chew": "K1",
+    "startle": "K5"
+  },
+
+  "pendingPoses": ["walk_a", "walk_b", "groom", "yawn", "eat_down", "eat_chew", "startle"],
+
+  "poseGaps": {
+    "dangle": "drag 目前用 K5 近似（抬爪 + 纵向拉长 + 慢摆）。若之后生成四肢自然下垂的悬空姿态，只需把 drag 三个 key 的 pose 换成它，其余数值可原样沿用。"
+  },
+
+  "weights": {
+    "blink": 34,
+    "idle_look": 24,
+    "groom": 14,
+    "blep": 12,
+    "stretch": 10,
+    "yawn": 6
+  },
+
+  "moods": {
+    "sleepy": {
+      "note": "越困越常眨眼、伸懒腰、打哈欠，少东张西望和舔爪；sleep 权重上调，idle 基础呼吸放得更慢。",
+      "bias": { "yawn": 2.4, "stretch": 1.8, "blink": 1.4, "idle_look": 0.5, "blep": 0.6, "groom": 0.8, "sleep": 1.8 }
+    },
+    "hungry": {
+      "note": "饿的时候压低 idle 小动作频率，吃和咀嚼相关 clip 反复播，eleve wing 不再打哈欠，改成盯着你（turn_back 偏高）。",
+      "bias": { "eat": 2.2, "chew": 2.6, "turn_back": 1.5, "yawn": 0.4, "stretch": 0.7, "blink": 0.9, "idle_look": 1.2 }
+    },
+    "happy": {
+      "note": "高兴时多吐舌、多舔爪、多招手，伸懒腰和东张西望都更活泼，讨厌的炸毛权重压到接近 0。",
+      "bias": { "blep": 2.0, "groom": 1.5, "wave": 2.0, "stretch": 1.4, "idle_look": 1.3, "startle": 0.15, "yawn": 0.8 }
+    },
+    "annoyed": {
+      "note": "被烦到时 idle 小动作几乎停摆（只剩眨眼），炸毛与甩头变多，睡和吃权重下调，被摸也会先躲。",
+      "bias": { "startle": 2.8, "blink": 1.6, "groom": 0.4, "blep": 0.3, "stretch": 0.4, "sleep": 0.6, "eat": 0.5, "idle_look": 0.7 }
+    }
+  },
+
+  "clips": {
+    "idle": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 1000, "pose": "K1", "dx": 0, "dy": -0.006, "sx": 0.997, "sy": 1.013, "rot": 0.2 },
+        { "t": 2400, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "idle_look": {
+      "loop": "none",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 420, "pose": "K3", "dx": -0.010, "dy": 0.002, "sx": 1, "sy": 0.998, "rot": -1.6 },
+        { "t": 1200, "pose": "K6", "dx": 0.010, "dy": 0, "sx": 0.998, "sy": 1.002, "rot": 2.0 },
+        { "t": 2050, "pose": "K3", "dx": 0, "dy": 0.001, "sx": 1, "sy": 0.999, "rot": -0.6 },
+        { "t": 2600, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "blink": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 55, "pose": "K8", "dx": 0, "dy": 0.002, "sx": 1.004, "sy": 0.988, "rot": 0 },
+        { "t": 120, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "walk": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "walk_a", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 2.2 },
+        { "t": 170, "pose": "walk_a", "dx": 0, "dy": -0.012, "sx": 0.998, "sy": 1.004, "rot": 1.9 },
+        { "t": 340, "pose": "walk_b", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 1.5 },
+        { "t": 510, "pose": "walk_b", "dx": 0, "dy": -0.012, "sx": 0.998, "sy": 1.004, "rot": 1.2 },
+        { "t": 680, "pose": "walk_a", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 2.2 }
+      ]
+    },
+
+    "run": {
+      "loop": "loop",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "walk_a", "dx": 0, "dy": -0.004, "sx": 1, "sy": 1, "rot": 3.6 },
+        { "t": 80, "pose": "walk_a", "dx": 0, "dy": -0.034, "sx": 0.992, "sy": 1.022, "rot": 3.0 },
+        { "t": 160, "pose": "walk_b", "dx": 0, "dy": 0.002, "sx": 1.004, "sy": 0.996, "rot": 2.8 },
+        { "t": 240, "pose": "walk_b", "dx": 0, "dy": -0.034, "sx": 0.992, "sy": 1.022, "rot": 2.2 },
+        { "t": 320, "pose": "walk_a", "dx": 0, "dy": -0.004, "sx": 1, "sy": 1, "rot": 3.6 }
+      ]
+    },
+
+    "stretch": {
+      "loop": "none",
+      "ease": "cubic",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 260, "pose": "K2", "dx": 0, "dy": 0.016, "sx": 1.028, "sy": 0.968, "rot": 1.5 },
+        { "t": 760, "pose": "K2", "dx": 0, "dy": -0.004, "sx": 0.972, "sy": 1.032, "rot": -1.6 },
+        { "t": 1040, "pose": "K2", "dx": 0, "dy": 0, "sx": 0.985, "sy": 1.012, "rot": -0.6 },
+        { "t": 1400, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "wave": {
+      "loop": "none",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 180, "pose": "K5", "dx": -0.004, "dy": -0.006, "sx": 0.998, "sy": 1.004, "rot": -1.4 },
+        { "t": 400, "pose": "K5", "dx": 0.006, "dy": -0.004, "sx": 1, "sy": 1, "rot": 2.6 },
+        { "t": 610, "pose": "K5", "dx": -0.004, "dy": -0.004, "sx": 1, "sy": 1, "rot": -2.2 },
+        { "t": 820, "pose": "K5", "dx": 0.006, "dy": -0.004, "sx": 1, "sy": 1, "rot": 2.2 },
+        { "t": 1120, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "blep": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 70, "pose": "K4", "dx": 0, "dy": 0.003, "sx": 1.006, "sy": 0.994, "rot": -0.6 },
+        { "t": 470, "pose": "K4", "dx": 0, "dy": 0, "sx": 1.002, "sy": 0.998, "rot": -0.2 },
+        { "t": 560, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "turn_back": {
+      "loop": "none",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 300, "pose": "K6", "dx": -0.008, "dy": 0.003, "sx": 0.998, "sy": 0.998, "rot": -2.6 },
+        { "t": 820, "pose": "K6", "dx": 0.004, "dy": 0, "sx": 1, "sy": 1.004, "rot": 1.1 },
+        { "t": 1300, "pose": "K6", "dx": 0.002, "dy": 0, "sx": 1, "sy": 1.002, "rot": 0.6 },
+        { "t": 1700, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "groom": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "groom", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 460, "pose": "groom", "dx": 0, "dy": 0.005, "sx": 1.006, "sy": 0.990, "rot": 2.4 },
+        { "t": 1020, "pose": "groom", "dx": 0, "dy": -0.002, "sx": 0.996, "sy": 1.006, "rot": -2.0 },
+        { "t": 1620, "pose": "groom", "dx": 0, "dy": 0.004, "sx": 1.004, "sy": 0.992, "rot": 1.8 },
+        { "t": 2200, "pose": "groom", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "yawn": {
+      "loop": "none",
+      "ease": "cubic",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 260, "pose": "yawn", "dx": 0, "dy": 0.012, "sx": 1.020, "sy": 0.978, "rot": 1.2 },
+        { "t": 600, "pose": "yawn", "dx": 0, "dy": -0.008, "sx": 0.972, "sy": 1.036, "rot": -2.0 },
+        { "t": 950, "pose": "K8", "dx": 0, "dy": 0.002, "sx": 1.004, "sy": 0.994, "rot": 0.2 },
+        { "t": 1200, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "sleep": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 2500, "pose": "K7", "dx": 0, "dy": -0.003, "sx": 1.006, "sy": 1.014, "rot": 0.2 },
+        { "t": 5000, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "wake": {
+      "loop": "none",
+      "ease": "cubic",
+      "keys": [
+        { "t": 0, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 260, "pose": "K7", "dx": 0, "dy": 0.004, "sx": 1.004, "sy": 0.990, "rot": -0.8 },
+        { "t": 880, "pose": "K2", "dx": 0, "dy": 0.018, "sx": 1.030, "sy": 0.966, "rot": 1.4 },
+        { "t": 1500, "pose": "K2", "dx": 0, "dy": -0.006, "sx": 0.972, "sy": 1.034, "rot": -1.8 },
+        { "t": 1900, "pose": "K2", "dx": 0, "dy": 0, "sx": 0.992, "sy": 1.006, "rot": -0.6 },
+        { "t": 2300, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "eat": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 220, "pose": "eat_down", "dx": 0, "dy": 0.014, "sx": 1.008, "sy": 0.990, "rot": 1.4 },
+        { "t": 620, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1.006, "rot": 0 },
+        { "t": 900, "pose": "K1", "dx": 0, "dy": 0.004, "sx": 1.004, "sy": 0.992, "rot": -0.6 },
+        { "t": 1200, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1.003, "rot": 0.2 },
+        { "t": 1400, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "chew": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "eat_chew", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 300, "pose": "eat_chew", "dx": 0, "dy": 0.005, "sx": 1.006, "sy": 0.991, "rot": 0.6 },
+        { "t": 600, "pose": "eat_chew", "dx": 0, "dy": -0.001, "sx": 0.997, "sy": 1.005, "rot": -0.3 },
+        { "t": 900, "pose": "eat_chew", "dx": 0, "dy": 0.004, "sx": 1.005, "sy": 0.993, "rot": 0.4 },
+        { "t": 1200, "pose": "eat_chew", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "pet": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K8", "dx": 0, "dy": 0.002, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 350, "pose": "K8", "dx": 0, "dy": 0.014, "sx": 1.012, "sy": 0.978, "rot": 0.4 },
+        { "t": 700, "pose": "K3", "dx": 0.002, "dy": 0.010, "sx": 1.006, "sy": 0.986, "rot": -2.4 },
+        { "t": 1050, "pose": "K3", "dx": -0.002, "dy": 0.006, "sx": 1.002, "sy": 0.994, "rot": 1.8 },
+        { "t": 1400, "pose": "K8", "dx": 0, "dy": 0.002, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "startle": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 60, "pose": "startle", "dx": 0, "dy": -0.048, "sx": 0.958, "sy": 1.058, "rot": 0 },
+        { "t": 180, "pose": "startle", "dx": 0, "dy": -0.018, "sx": 0.978, "sy": 1.028, "rot": -1.2 },
+        { "t": 380, "pose": "K1", "dx": 0, "dy": 0.006, "sx": 1.012, "sy": 0.984, "rot": 0.6 },
+        { "t": 620, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+      ]
+    },
+
+    "jump": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 90, "pose": "K1", "dx": 0, "dy": 0.020, "sx": 1.112, "sy": 0.836, "rot": 0 },
+        { "t": 150, "pose": "K1", "dx": 0, "dy": -0.058, "sx": 0.945, "sy": 1.098, "rot": 0 },
+        { "t": 350, "pose": "K1", "dx": 0, "dy": 0.006, "sx": 1.146, "sy": 0.822, "rot": 0, "ease": "cubic" },
+        { "t": 410, "pose": "K1", "dx": 0, "dy": -0.010, "sx": 0.958, "sy": 1.080, "rot": 0, "ease": "sine" },
+        { "t": 465, "pose": "K1", "dx": 0, "dy": 0.003, "sx": 1.026, "sy": 0.970, "rot": 0, "ease": "sine" },
+        { "t": 550, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0, "ease": "sine" }
+      ]
+    },
+
+    "land": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K1", "dx": 0, "dy": 0.004, "sx": 1.132, "sy": 0.842, "rot": 0 },
+        { "t": 80, "pose": "K1", "dx": 0, "dy": -0.008, "sx": 0.958, "sy": 1.078, "rot": 0, "ease": "sine" },
+        { "t": 170, "pose": "K1", "dx": 0, "dy": 0.002, "sx": 1.028, "sy": 0.972, "rot": 0, "ease": "sine" },
+        { "t": 250, "pose": "K1", "dx": 0, "dy": -0.002, "sx": 0.991, "sy": 1.015, "rot": 0, "ease": "sine" },
+        { "t": 340, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0, "ease": "sine" }
+      ]
+    },
+
+    "drag": {
+      "loop": "loop",
+      "ease": "sine",
+      "keys": [
+        { "t": 0, "pose": "K5", "dx": 0, "dy": 0, "sx": 0.950, "sy": 1.070, "rot": -1.8 },
+        { "t": 400, "pose": "K5", "dx": 0, "dy": -0.004, "sx": 0.947, "sy": 1.074, "rot": 0.6 },
+        { "t": 800, "pose": "K5", "dx": 0, "dy": 0, "sx": 0.950, "sy": 1.070, "rot": 1.8 },
+        { "t": 1200, "pose": "K5", "dx": 0, "dy": -0.003, "sx": 0.952, "sy": 1.068, "rot": -0.5 },
+        { "t": 1600, "pose": "K5", "dx": 0, "dy": 0, "sx": 0.950, "sy": 1.070, "rot": -1.8 }
+      ]
+    },
+
+    "drop": {
+      "loop": "none",
+      "ease": "quad",
+      "keys": [
+        { "t": 0, "pose": "K5", "dx": 0, "dy": -0.004, "sx": 0.944, "sy": 1.082, "rot": -1.2 },
+        { "t": 100, "pose": "K1", "dx": 0, "dy": -0.010, "sx": 0.906, "sy": 1.126, "rot": 0.8 },
+        { "t": 200, "pose": "K1", "dx": 0, "dy": -0.012, "sx": 0.888, "sy": 1.152, "rot": 0 },
+        { "t": 300, "pose": "K1", "dx": 0, "dy": -0.012, "sx": 0.884, "sy": 1.158, "rot": 0 }
+      ]
+    }
+  }
+}

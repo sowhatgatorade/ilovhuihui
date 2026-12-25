@@ -1,0 +1,30 @@
+{
+  "source": "meow.mp3",
+  "sourceDur": 28.7,
+  "clips": {
+    "meow-1": {
+      "src": "meow-1.mp3",
+      "bytes": 37440,
+      "dur": 0.936,
+      "start": 2.64
+    },
+    "meow-2": {
+      "src": "meow-2.mp3",
+      "bytes": 40320,
+      "dur": 1.008,
+      "start": 4.06
+    },
+    "meow-3": {
+      "src": "meow-3.mp3",
+      "bytes": 41280,
+      "dur": 1.032,
+      "start": 5.54
+    },
+    "mrrp": {
+      "src": "mrrp.mp3",
+      "bytes": 27840,
+      "dur": 0.696,
+      "start": 16.03
+    }
+  }
+}

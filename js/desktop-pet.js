@@ -1108,7 +1108,7 @@
         S.nextIdleAt = performance.now() + rand(2600, 6000);
         var a = audio();
         if (a && savedMuted != null && a.setMuted) a.setMuted(!!savedMuted);
-        if (savedHidden) hide();
+        if (savedHidden) { hide(); return; }   // 上次被收起来了：别再表演一遍落地
         // 落场
         S.pet.y = 60;
         S.pet.grounded = false;

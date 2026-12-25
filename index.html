@@ -85,7 +85,7 @@
           <img src="assets/photos/hero.jpg" width="1080" height="1350" alt="灰灰端坐在黑色小桌上，正对镜头，身后站着两个玩偶" fetchpriority="high">
           <figcaption><span>GREY</span><span>本猫</span></figcaption>
         </figure>
-        <button class="hero-cat" id="heroCat" type="button" aria-label="摸摸灰灰，听它打呼">
+        <button class="hero-cat" id="heroCat" type="button" aria-label="把页面上的灰灰叫下来，或者送它回窝" aria-pressed="true">
           <svg class="hero-svg" viewBox="190 70 520 520" role="img" aria-label="一只灰色金吉拉猫的插画" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
@@ -166,7 +166,7 @@
         </button>
         <span class="sticker sticker-purr" aria-hidden="true">呼噜声<br>24h 营业</span>
         <div class="purr-bubble" id="purrBubble" aria-hidden="true">呼噜呼噜…</div>
-        <p class="hero-art-hint">点一下左下角的小徽章，听它打呼 <span aria-hidden="true">↗</span></p>
+        <p class="hero-art-hint">点一下左下角的小徽章，让它回窝 <span aria-hidden="true">↗</span></p>
       </div>
     </div>
 
@@ -480,7 +480,7 @@
       <div class="eggs-head reveal">
         <p class="eyebrow">07 / EASTER EGGS</p>
         <h2 id="eggsTitle">藏在页面里的<span class="hl-dark">小彩蛋</span></h2>
-        <p>首屏小徽章里，灰灰的眼睛会跟着鼠标转；在空白处点一下，会留下小爪印。还有两个小按钮，试试看——</p>
+        <p>首屏小徽章里，灰灰的眼睛会跟着鼠标转；点它会呼噜一声，同时把页面底部那只桌宠叫下来（再点一下送它回窝）。在空白处点一下，会留下小爪印。还有两个小按钮，试试看——</p>
       </div>
       <div class="egg-actions reveal">
         <button class="egg-btn" type="button" data-egg="purr" data-icon="😽">
@@ -561,18 +561,10 @@
 <script src="js/fur-surface.js" defer></script>
 <script src="js/soft-body.js" defer></script>
 <script src="js/pet.js" defer></script>
+<script src="js/pet-summon.js" defer></script>
 <script>window.DESKTOP_PET_CONFIG = { skin: '3d' };</script>
-<script>
-  // 桌面浮宠是另一套玩法，网页上用不到，素材还有 8MB。
-  // 只在 ?desktoppet=1 时才去加载，免得每次打开都在控制台刷 404。
-  (function () {
-    if (!/[?&]desktoppet=1/.test(location.search)) return;
-    ['js/desktop-pet-lines.js', 'js/desktop-pet-audio.js', 'js/desktop-pet.js'].forEach(function (src) {
-      var el = document.createElement('script');
-      el.src = src; el.defer = true;
-      document.body.appendChild(el);
-    });
-  })();
-</script>
+<script src="js/desktop-pet-lines.js" defer></script>
+<script src="js/desktop-pet-audio.js" defer></script>
+<script src="js/desktop-pet.js" defer></script>
 </body>
 </html>
