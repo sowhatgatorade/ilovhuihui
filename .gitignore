@@ -22,3 +22,8 @@ deploy/keys/
 _gemini-in/
 _refs-for-gemini/
 scripts/__pycache__/
+
+# 实验/临时目录（不进仓库）
+.tmp-*/
+__pycache__/
+*.pyc
