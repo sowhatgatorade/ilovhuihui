@@ -400,3 +400,39 @@ cat /www/wwwroot/ilovhuihui/data/guests.json   # 看留言原文
 curl -s http://127.0.0.1/api/health            # 健康检查
 /usr/local/bin/huihui-backup.sh  # 手动备份留言
 ```
+
+### 6.9 备案期间的确定状态（2026-12-25）
+
+腾讯云子账号（主账号 `100056828106`，子用户 `agent`，只有 `QcloudDNSPodFullAccess`）已接入，
+**账号 DNSPod 里没有 `ccwu.cc`**，只有 `ilovhuihui.cn` 和 `wuhuanjia.cn`（两个都是空解析区）。
+所以之前用的 `ilovhuihui.ccwu.cc` 改不了，正式域名改用 **`ilovhuihui.cn`**。
+
+| 已完成 | 状态 |
+| --- | --- |
+| `ilovhuihui.cn` / `www` → `A 101.35.232.11`（TTL 600） | ✅ 公网已生效 |
+| Let's Encrypt 证书（CN=ilovhuihui.cn，SAN 含 www，至 2027-03-25） | ✅ 已装 `/etc/huihui/tls.cer\|tls.key`，acme.sh 自动续期 |
+| 私钥与证书配对、链完整 | ✅ 公钥 MD5 一致，fullchain 4 段 |
+| systemd 启用 TLS | ⏸ **故意没开**，等备案 |
+
+**为什么没开**：域名未备案，腾讯云在大陆机房对 80/443 做拦截：
+
+```
+HTTP 80  → 302 https://dnspod.qcloud.com/static/webblock.html?d=ilovhuihui.cn
+HTTPS 443 → SNI=域名 连接被 reset；同一端口用 IP 连接 200 正常
+```
+
+此时若在 systemd 里开 TLS，80 会对所有请求 301 到 https，而 IP 访问的用户会看到证书不匹配的警告，
+反而更难用。所以保持纯 HTTP + IP 访问可用。
+
+**备案下来后怎么切**（服务器上已放好 `/root/enable-https.sh`，78 行，带回滚）：
+
+```bash
+python scripts/check_domain.py      # 本机先看：还在 webblock 就继续等
+bash /root/enable-https.sh          # 切：备份 unit → 写 TLS 环境变量 → 重启 → 自检 80/443
+bash /root/enable-https.sh --revert # 出问题一条命令退回纯 HTTP
+```
+
+脚本自检逻辑：80 必须 `301` 到 https、443 必须 `200` 且带 gzip、`openssl s_client` 打出
+LE 证书的 subject/issuer/dates；任一条不过就自动回滚并导 `journalctl -u huihui -n 15`。
+
+证书续期由 acme.sh 的 cron 负责（`--reloadcmd "systemctl restart huihui"`），续完自动重启，不需要人管。

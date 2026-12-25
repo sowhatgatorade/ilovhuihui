@@ -36,7 +36,8 @@ def load_credentials(secret_id=None, secret_key=None):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     path = os.path.join(root, 'deploy', 'tencent.json')
     if os.path.exists(path):
-        with open(path, encoding='utf-8') as handle:
+        # Windows 记事本/PowerShell 存出来的 JSON 常带 BOM，用 utf-8-sig 读
+        with open(path, encoding='utf-8-sig') as handle:
             data = json.load(handle)
         secret_id = secret_id or data.get('secretId')
         secret_key = secret_key or data.get('secretKey')
