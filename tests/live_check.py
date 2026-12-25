@@ -95,15 +95,16 @@ j2 = json.loads(raw.decode("utf-8"))
 check(f"条数 +1（{base_total} -> {j2.get('total')}）", j2.get("total") == base_total + 1)
 check("新留言排在最前", (j2.get("guests") or [{}])[0].get("id") == first_id)
 
-# ---------- 5. XSS 输入落库后被转义 ----------
+# ---------- 5. XSS 输入按原样存文本（防注入靠渲染层 textContent，见 tests/live_ui.py） ----------
 time.sleep(11)  # 等冷却
 st, raw, _ = req("POST", "/api/guests",
                  {"name": "<b>坏</b>", "message": "<img src=x onerror=alert(1)>", "stamp": "🐾"})
 xss_ok = False
 if st == 201:
     g = json.loads(raw.decode("utf-8")).get("guest", {})
-    xss_ok = "<b>" not in g.get("name", "") and "<img" not in g.get("message", "")
-check(f"XSS 输入被转义 -> {st}", xss_ok, raw[:140])
+    # 服务端不做 HTML 转义（会和前端的 textContent 叠加成双重转义），只保证原样存字符串
+    xss_ok = g.get("name") == "<b>坏</b>" and g.get("message") == "<img src=x onerror=alert(1)>"
+check(f"XSS 输入原样存文本、不报错 -> {st}", xss_ok, raw[:140])
 
 # ---------- 6. 并发（同 IP 冷却内应只放行 1 条，文件不能坏）----------
 import threading

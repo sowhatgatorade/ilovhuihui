@@ -341,6 +341,8 @@ async function serveStatic(req, res, url) {
     'content-type': MIME[ext] || 'application/octet-stream',
     'cache-control': isHtml ? 'no-cache' : 'public, max-age=604800',
     'x-content-type-options': 'nosniff',
+    // 同一个 URL 会因 Accept-Encoding 给出两种响应，让中间缓存别混着发
+    vary: 'accept-encoding',
     etag,
     'last-modified': stat.mtime.toUTCString()
   };
