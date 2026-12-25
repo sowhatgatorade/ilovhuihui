@@ -1,4 +1,4 @@
-"""腾讯云接入自检：密钥能不能用、域名在不在、解析现在指哪儿、证书权限有没有。
+﻿"""腾讯云接入自检：密钥能不能用、域名在不在、解析现在指哪儿、证书权限有没有。
 
     python scripts/tc_status.py            # 读 deploy/tencent.json 或环境变量
     python scripts/tc_status.py --secret-id AKID... --secret-key ...
@@ -33,7 +33,7 @@ def main() -> int:
         print(('PASS  ' if passed else 'FAIL  ') + text)
 
     try:
-        identity = call('sts', 'GetCallerIdentity', '2018-08-13', {},
+        identity = call('sts', 'GetCallerIdentity', '2018-08-13', {}, region='ap-guangzhou',
                         secret_id=secret_id, secret_key=secret_key)
         line(True, f"密钥可用，主账号 {identity.get('AccountId')}，身份 {identity.get('Type')}")
     except TencentError as error:

@@ -19,3 +19,6 @@ data/
 # 腾讯云密钥（只留本机）
 deploy/tencent.json
 deploy/keys/
+_gemini-in/
+_refs-for-gemini/
+scripts/__pycache__/
