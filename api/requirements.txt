@@ -1,0 +1,11 @@
+# 灰灰的小站 · FastAPI 版后端依赖（装到独立 venv，别污染全局）
+#
+# 版本是照 E:\web\_work\fastapi-venv 里实测跑通的那一套钉住的：
+#   Python 3.12.14 / Windows
+# 升级前先跑 `python api/test_api.py`，全绿再动。
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+
+# TestClient 的 HTTP 客户端。Starlette 1.11 起只要 httpx2，用老 httpx 会打一条
+# StarletteDeprecationWarning；不装这个 test_api.py 直接起不来
+httpx2==2.18.2
