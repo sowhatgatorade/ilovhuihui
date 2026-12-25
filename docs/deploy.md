@@ -351,8 +351,18 @@ pet 舞台 358×221、控制台 0 报错、0 个 4xx/5xx 请求。
 
 现状：`ilovhuihui.ccwu.cc` 是 `CNAME → ilovhuihui.ccwu.cc.pages.dnsoe4.com`（EdgeOne Pages 的旧托管）。
 
-1. **改解析**：`scripts/point_domain.py` 用腾讯云子账号密钥（`QcloudDNSPodFullAccess` 就够）把
-   `ilovhuihui` 这条记录在 `ccwu.cc` 下改成 `A → 101.35.232.11`、TTL 600、线路「默认」，改完自动回读确认：
+0. **接入腾讯云**：密钥放 `deploy/tencent.json`（`{"secretId": "...", "secretKey": "..."}`，已 gitignore），
+   或设 `TENCENT_SECRET_ID` / `TENCENT_SECRET_KEY`。签名是标准库自己实现的 TC3-HMAC-SHA256
+   （`scripts/tencent_api.py`），机器上不用装 SDK。
+
+   先自检一把：密钥能不能用、账号下有没有 `ccwu.cc`、这条记录现在指哪儿、有没有证书权限：
+
+   ```powershell
+   python scripts/tc_status.py
+   ```
+
+1. **改解析**：`scripts/point_domain.py` 把 `ilovhuihui` 这条记录在 `ccwu.cc` 下改成
+   `A → 101.35.232.11`、TTL 600、线路「默认」，改完自动回读确认：
 
    ```powershell
    python scripts/point_domain.py --secret-id AKID... --secret-key ...

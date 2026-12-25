@@ -15,3 +15,7 @@ _refs/
 *.zip
 data/
 
+
+# 腾讯云密钥（只留本机）
+deploy/tencent.json
+deploy/keys/
