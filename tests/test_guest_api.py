@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """留言板全量测试：接口规则、限流、并发、持久化、前端降级。"""
 import json, os, subprocess, sys, time, urllib.request, urllib.error, threading, shutil, re
 
@@ -14,8 +14,8 @@ def rec(name, ok, detail=""):
     results.append((name, ok, detail))
     print(("PASS  " if ok else "FAIL  ") + name + ("   " + detail if detail else ""))
 
-def req(path, method="GET", body=None, ip="10.9.9.9", origin=None, raw=False, timeout=15):
-    url = BASE + path
+def req(path, method="GET", body=None, ip="10.9.9.9", origin=None, raw=False, timeout=15, base=None):
+    url = (base or BASE) + path
     data = None
     headers = {"accept": "application/json"}
     if body is not None:
@@ -37,13 +37,16 @@ def req(path, method="GET", body=None, ip="10.9.9.9", origin=None, raw=False, ti
         except Exception:
             return e.code, {}
 
-def start_server(port=PORT):
-    env = dict(os.environ, PORT=str(port))
+def start_server(port=PORT, cooldown=0):
+    # TRUST_PROXY=1：这些用例靠 x-forwarded-for 模拟不同访客，默认不采信就全挤到 127.0.0.1
+    # GUEST_COOLDOWN=0：关掉 10 秒冷却，否则连着发几条会吃到 429，测的就变成限流而不是功能
+    #                限流用例自己起一台 cooldown 服务器，见下面的「限流」段
+    env = dict(os.environ, PORT=str(port), TRUST_PROXY="1", GUEST_COOLDOWN=str(cooldown))
     p = subprocess.Popen(["node", "server.js"], cwd=ROOT, env=env,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     for _ in range(60):
         try:
-            if req("/api/health", timeout=2)[0] == 200:
+            if req("/api/health", timeout=2, base=f"http://127.0.0.1:{port}")[0] == 200:
                 return p
         except Exception:
             pass
@@ -105,7 +108,8 @@ try:
 
     # ---------- 非法 stamp 兜底 ----------
     st, d = req("/api/guests", "POST", {"name": "小李", "message": "乱发个章", "stamp": "<script>"}, ip="10.0.0.11")
-    rec("非法 stamp 回落成 🐾", st == 201 and d["guest"]["stamp"] == "🐾", f"stamp={d['guest']['stamp']}")
+    g = d.get("guest", {})
+    rec("非法 stamp 回落成 🐾", st == 201 and g.get("stamp") == "🐾", f"status={st} stamp={g.get('stamp')}")
 
     # ---------- XSS 原样存、前端转义 ----------
     st, d = req("/api/guests", "POST", {"name": "<b>坏人</b>", "message": "<img src=x onerror=alert(1)>"}, ip="10.0.0.9")
@@ -124,14 +128,18 @@ try:
     rec("跨站 Origin 403", st == 403, f"status={st}")
 
     # ---------- 限流 ----------
-    st1, _ = req("/api/guests", "POST", {"name": "限流", "message": "第一次"}, ip="10.0.0.2")
-    st2, d2 = req("/api/guests", "POST", {"name": "限流", "message": "第二次"}, ip="10.0.0.2")
+    # 主服务为了跑功能把冷却关了，限流单独起一台（3101）带 10 秒冷却的，走真实 socket IP
+    CD_BASE = "http://127.0.0.1:3101"
+    srv_cd = start_server(port=3101, cooldown=10)
+    try:
+        # 先打错字：校验失败不该白等 10 秒
+        st_bad, _ = req("/api/guests", "POST", {"name": "  ", "message": "x"}, ip=None, base=CD_BASE)
+        st1, _ = req("/api/guests", "POST", {"name": "限流", "message": "第一次"}, ip=None, base=CD_BASE)
+        st2, d2 = req("/api/guests", "POST", {"name": "限流", "message": "第二次"}, ip=None, base=CD_BASE)
+    finally:
+        stop(srv_cd)
+    rec("校验失败不消耗限流额度", st_bad == 400 and st1 == 201, f"{st_bad} -> {st1}")
     rec("同 IP 10s 内第二条 429", st1 == 201 and st2 == 429, f"{st1} -> {st2} msg={d2.get('error', '')}")
-
-    # 打错字不该白等 10 秒：校验失败不占额度
-    req("/api/guests", "POST", {"name": "  ", "message": "x"}, ip="10.0.0.20")
-    st, _ = req("/api/guests", "POST", {"name": "正常", "message": "校验失败后仍可发"}, ip="10.0.0.20")
-    rec("校验失败不消耗限流额度", st == 201, f"status={st}")
 
     # ---------- 并发 ----------
     before = req("/api/guests")[1]["total"]
