@@ -761,6 +761,8 @@
   /* ------------------------------------------------------------ 交互事件 */
   function hitTest(x, y) {
     if (!S.ready || S.hidden || S.reading) return false;
+    // The sticky header always owns its controls, even if a jumping pet crosses it.
+    if (el.header) { var hr = el.header.getBoundingClientRect(); if (y >= hr.top && y <= hr.bottom && x >= hr.left && x <= hr.right) return false; }
     var b = petBox();
     if (!b.p) return false;
     var w = b.w * 0.78, h = b.h * 0.92;
@@ -938,8 +940,8 @@
     S.lastInput = performance.now();
     switch (id) {
       case 'home':
-        S.pet.x = S.w - 120; S.pet.y = 120; S.pet.vx = 0; S.pet.vy = 0;
-        S.pet.grounded = false; S.mode = 'fall'; writePos(); setClip('drop', { force: true });
+        S.pet.x = S.w - 120; S.pet.y = S.w < 720 ? S.groundY : 120; S.pet.vx = 0; S.pet.vy = 0;
+        S.pet.grounded = S.w < 720; S.mode = S.pet.grounded ? 'idle' : 'fall'; writePos(); setClip(S.pet.grounded ? 'idle' : 'drop', { force: true });
         break;
       case 'skin':
         switchSkin(S.skin === '3d' ? 'photo' : '3d');
@@ -1026,17 +1028,26 @@
     S.lastInput = performance.now();
     if (S.reading) return;
     setClip('startle', { force: true });
-    S.pet.y = S.reduced ? S.groundY : 80; S.pet.grounded = S.reduced; S.pet.vy = 0;
+    var groundedRecall = S.reduced || S.w < 720;
+    S.pet.y = groundedRecall ? S.groundY : 80; S.pet.grounded = groundedRecall; S.pet.vy = 0;
   }
 
   // Ephemeral reading protection, independent from the user's persisted hide setting.
   function watchPetSection() {
     var sections = Array.from(document.querySelectorAll('#timeline,#gallery,#videos,#diary,#guestbook,#pet'));
     var modals = Array.from(document.querySelectorAll('#lightbox,#videoModal'));
+    var navToggle = el.navToggle;
     function syncReading() {
       var mid = S.h * 0.5;
-      var reading = modals.some(function(m) { return !m.hidden; }) ||
-        sections.some(function(s) { var r = s.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
+      var navOpen = navToggle && navToggle.getAttribute('aria-expanded') === 'true';
+      var reading = !!navOpen || modals.some(function(m) { return !m.hidden; }) ||
+        sections.some(function(s) {
+          var r = s.getBoundingClientRect();
+          if (r.top < mid && r.bottom > mid) return true;
+          // On narrow screens the resting cat is near the bottom. Yield before
+          // a protected section enters that area, including its touch controls.
+          return S.w < 720 && r.top < S.h - 12 && r.bottom > S.h - Math.max(170, petBox().h + 60);
+        });
       if (S.reading === reading) return;
       S.reading = reading;
       syncVisibility();
@@ -1047,6 +1058,7 @@
     if (window.MutationObserver) {
       var mo = new MutationObserver(syncReading);
       modals.forEach(function(m) { mo.observe(m, {attributes:true,attributeFilter:['hidden','class']}); });
+      if (navToggle) mo.observe(navToggle, {attributes:true,attributeFilter:['aria-expanded']});
     }
     syncReading();
   }
@@ -1065,6 +1077,8 @@
   function buildDOM() {
     el.canvas = makeCanvas();
     el.ctx = el.canvas.getContext('2d');
+    el.header = document.querySelector('.site-header');
+    el.navToggle = document.getElementById('navToggle');
 
     el.bubble = document.createElement('div');
     el.bubble.id = 'hhp-bubble';
@@ -1143,10 +1157,18 @@
         watchPetSection();
         if (savedHidden) { hide(); requestAnimationFrame(frame); return; }
         // 落场
-        S.pet.y = 60;
-        S.pet.grounded = false;
-        setClip('drop', { force: true });
-        S.mode = 'fall';
+        if (S.w < 720 || S.reduced) {
+          // Mobile entry must not cover the top-right menu while falling.
+          S.pet.y = S.groundY;
+          S.pet.grounded = true;
+          setClip('idle', { force: true });
+          S.mode = 'idle';
+        } else {
+          S.pet.y = 60;
+          S.pet.grounded = false;
+          setClip('drop', { force: true });
+          S.mode = 'fall';
+        }
         setTimeout(function () { say('hello', 2600); }, 1100);   // 落地后先自我介绍一下
         if (S.reduced) {
           // 降低动态：直接站在地面，只画一帧静态图
