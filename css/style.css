@@ -57,7 +57,7 @@ html {
 body {
   margin: 0;
   font-family: var(--body);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.7;
   color: var(--ink);
   background-color: var(--paper);
@@ -659,7 +659,7 @@ footer[id] { scroll-margin-top: 84px; }
 
 .section-sub {
   margin-top: 10px;
-  max-width: 44em;
+  max-width: 40em;
   font-size: 1rem;
   color: var(--ink-soft);
 }
@@ -758,7 +758,7 @@ footer[id] { scroll-margin-top: 84px; }
 .profile-info h3 {
   margin: 2px 0 0;
   font-family: var(--display);
-  font-size: clamp(2.2rem, 4vw, 3rem);
+  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
   font-weight: 600;
   line-height: 1.15;
 }
@@ -794,7 +794,7 @@ footer[id] { scroll-margin-top: 84px; }
 }
 
 .profile-note {
-  font-size: 0.93rem;
+  font-size: 1rem;
   color: var(--ink-soft);
 }
 
@@ -981,7 +981,7 @@ footer[id] { scroll-margin-top: 84px; }
   border: 2px solid var(--ink);
   border-radius: 999px;
   background: var(--tint, var(--yellow));
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.35;
 }
@@ -1538,7 +1538,7 @@ footer[id] { scroll-margin-top: 84px; }
 
 .diary-note p {
   margin-bottom: 8px;
-  font-size: 0.97rem;
+  font-size: 1rem;
   color: var(--ink-soft);
 }
 
@@ -2446,7 +2446,7 @@ footer[id] { scroll-margin-top: 84px; }
 }
 
 @media (max-width: 600px) {
-  body { font-size: 15.5px; }
+  body { font-size: 0.97rem; }
 
   .header-inner { min-height: 60px; }
   .logo { font-size: 1.3rem; }
@@ -2556,7 +2556,7 @@ footer[id] { scroll-margin-top: 84px; }
 }
 
 /* ---------------------------------------------------------------- pet the huihui */
-.pet-section { padding-top: 72px; }
+.pet-section { padding-top: clamp(44px, 5.5vw, 72px); }
 .pet-head { text-align: center; max-width: 620px; margin: 0 auto 28px; }
 .pet-head h2 { margin: 10px 0 12px; }
 .pet-head p:last-child { color: var(--ink-soft); margin: 0; }

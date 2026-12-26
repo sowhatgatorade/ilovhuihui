@@ -196,7 +196,7 @@
       age: '0 天',
       title: '一只灰扑扑的小猫出生了',
       text: '2026 年 5 月 3 日，灰灰出生。后来它被 300 块领回家，成了焕佳和文卓共同的小猫。',
-      img: 'assets/illustrations/birth.svg',
+      img: 'assets/illustrations/gen/birth.webp',
       alt: '灰灰出生时的插画：一只小灰猫躺在小床里',
       tint: '#FFD166',
       sticker: 'DAY 01'
@@ -236,8 +236,8 @@
       age: '童年限定',
       title: '踩奶这门手艺，后来退休了',
       text: '以前会在怀里踩奶，一下一下地按，软乎乎的。长大之后就不踩了。手艺说放就放，倒是挺酷。',
-      img: 'assets/illustrations/knead.svg',
-      alt: '小时候的灰灰在怀里踩奶的插画',
+      img: 'assets/illustrations/gen/knead.webp',
+      alt: '灰灰趴在珊瑚色软垫上踩奶，两只前爪收拢着往下按的插画',
       tint: '#FFB3C7',
       sticker: '已光荣退休'
     },
@@ -256,7 +256,7 @@
       age: '约 5 个月',
       title: '茶几才是床',
       text: '新垫子被无视，桌子成了床。最爱新家的玻璃茶几，冰冰凉凉，躺上去就不下来。',
-      img: 'assets/illustrations/coffee.svg',
+      img: 'assets/illustrations/gen/coffee.webp',
       alt: '灰灰睡在玻璃茶几上的插画，旁边飘着 Z 字',
       tint: '#9AD3F5',
       sticker: '睡姿认证'
@@ -266,8 +266,8 @@
       age: '约 5 个月',
       title: '三块毯子，三处抓抓点',
       text: '餐厅一块、客厅一块、卧室一块。三块毯子，全部通过了灰灰的抓抓认证。',
-      img: 'assets/illustrations/blankets.svg',
-      alt: '三块不同颜色的毯子排成一排，灰灰坐在后面的插画',
+      img: 'assets/illustrations/gen/blankets.webp',
+      alt: '三块不同颜色的毯子围在四周，灰灰坐在中间的插画',
       tint: '#FFD166',
       sticker: '抓抓地图'
     },
@@ -286,7 +286,7 @@
       age: '约 6 个月',
       title: '埋饭仪式',
       text: '湿粮吃剩了，就用爪子认真地埋起来。埋得怎么样不重要，仪式感到位就行。',
-      img: 'assets/illustrations/bury.svg',
+      img: 'assets/illustrations/gen/bury.webp',
       alt: '灰灰用爪子认真埋湿粮的插画，旁边有一罐湿粮',
       tint: '#8AD9C4',
       sticker: '仪式感满分'
@@ -296,7 +296,7 @@
       age: '约 7 个月',
       title: '玩心不减',
       text: '逗猫棒、毛毡球、快递箱里那条白色塑料绑带，都是它的快乐源泉。玩到吐舌头、直喘气，还是想再来一局。',
-      img: 'assets/illustrations/play.svg',
+      img: 'assets/illustrations/gen/play.webp',
       alt: '灰灰举爪玩逗猫棒的插画，旁边有毛线球',
       tint: '#FFB3C7',
       sticker: '再玩亿局'
@@ -306,7 +306,7 @@
       age: '即将 1 岁',
       title: '一岁生日预告',
       text: '再过一阵，灰灰就一岁了。蛋糕和蜡烛先画在这里——到时候记得给它补一根猫条，或者两根。',
-      img: 'assets/illustrations/birthday.svg',
+      img: 'assets/illustrations/gen/birthday.webp',
       alt: '灰灰戴着生日帽，面前放着蛋糕和蜡烛的插画',
       tint: '#FFD166',
       sticker: 'COMING SOON'
