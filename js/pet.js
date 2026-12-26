@@ -20,7 +20,10 @@
   const meterNum = document.getElementById('petMeterNum');
   const soundBtn = document.getElementById('petSound');
   const paw = document.getElementById('petPaw');
-  const tools = [...document.querySelectorAll('[data-pet]')];
+  const tools = [...document.querySelectorAll('#pet .pet-tool[data-pet]')];
+  const touchToggle = document.getElementById('petTouchToggle');
+  const mood = document.getElementById('petMood');
+  let touchActive = false, lastMood = '';
 
   const W = 1517, H = 935;
   const BODY = { x: 250, y: 95, w: 1010, h: 748 };
@@ -104,12 +107,14 @@ const DBG = new URLSearchParams(location.search);
       } catch (err) { warp = null; }
     }
     ready = true;
+    stage.dataset.ready = 'true';
     resize();
     buildTailMask();
     buildFur();
   }).catch(() => {});
 
-  Promise.all([loadImage('assets/illustrations/huihui-hand.webp'),
+  // 旧真实手素材仅用于调试对照，默认用轻柔触点反馈，避免遮住猫脸。
+  if (DBG.get('realhand') === '1') Promise.all([loadImage('assets/illustrations/huihui-hand.webp'),
                loadImage('assets/illustrations/huihui-grip.webp')]).then(([o, g]) => {
     handOpen = o; handGrip = g;
     shadowSoftO = shadowOf(o, 9, 0.30, '44,34,24');
@@ -275,8 +280,22 @@ const DBG = new URLSearchParams(location.search);
     }
   }
 
+  function setTouchMode(active) {
+    touchActive = !!active;
+    stage.dataset.touchActive = String(touchActive);
+    if (touchToggle) {
+      touchToggle.setAttribute('aria-pressed', String(touchActive));
+      touchToggle.textContent = touchActive ? '结束摸摸' : '开始摸摸';
+    }
+    if (!touchActive) { pointerUp(); state.over = false; hint.classList.remove('is-hidden'); }
+  }
+  if (touchToggle) touchToggle.addEventListener('click', () => setTouchMode(!touchActive));
+  setTouchMode(false);
   function pointerDown(e) {
+    if (e.button != null && e.button !== 0) return;
+    if (e.pointerType === 'touch' && !touchActive) return;
     const p = toWorld(e);
+    if (!onCat(p)) return;
     state.px = p.x; state.py = p.y; state.lx = p.x; state.ly = p.y;
     state.over = true; state.down = true;
     state.auto = null; state.resting = false; setActiveTool(null);
@@ -291,6 +310,7 @@ const DBG = new URLSearchParams(location.search);
   }
 
   function pointerMove(e) {
+    if (e.pointerType === 'touch' && !touchActive) return;
     const p = toWorld(e);
     if (state.over) { state.lx = state.px; state.ly = state.py; }
     state.px = p.x; state.py = p.y;
@@ -301,8 +321,9 @@ const DBG = new URLSearchParams(location.search);
     if (state.down) applyStroke(p, { x: state.lx, y: state.ly }, true, 1 / 60);
   }
 
-  function pointerUp() {
+  function pointerUp(e) {
     state.down = false;
+    if (e && e.pointerType === 'touch') state.over = false;
     if (state.tailGrab) {
       // 松手不是「掐断」，而是把甩动交给弹簧
       state.tailVel += clamp(state.tailAng * 3.2, -2.6, 2.6);
@@ -317,7 +338,7 @@ const DBG = new URLSearchParams(location.search);
   stage.addEventListener('pointerleave', () => {
     if (!state.down) state.over = false;
   });
-  window.addEventListener('blur', () => { state.down = false; state.over = false; state.tailGrab = false; });
+  window.addEventListener('blur', () => { pointerUp(); state.over = false; setTouchMode(false); });
 
   /* ---------- 按钮 / 键盘 ---------------------------------------------- */
   // 按钮与键盘共用一套「当前在做什么」的状态，按 Space/T 时按钮也会亮，避免看不出反馈从哪来
@@ -357,7 +378,7 @@ const DBG = new URLSearchParams(location.search);
   stage.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); autoStroke('back'); }
     else if (e.key.toLowerCase() === 't') { e.preventDefault(); autoStroke('tail'); }
-    else if (e.key === 'Escape') { e.preventDefault(); state.auto = null; state.down = false; setActiveTool(null); }
+    else if (e.key === 'Escape') { e.preventDefault(); state.auto = null; pointerUp(); setTouchMode(false); setActiveTool(null); }
   });
 
   /* ---------- 绘制 ------------------------------------------------------ */
@@ -573,7 +594,9 @@ const DBG = new URLSearchParams(location.search);
         bend: BEND,
         fibres: (!DBG.get('nofibre') && fb && fb.fibres) ? { data: fb.fibres, w: fb.width, h: fb.height } : null
       });
-      if (!fur) return;
+      if (!fur) { stage.dataset.engine = 'warp-clean'; return; }
+      // 2D 软件毛流路径会在透明周围涂噪声并留下块缝；不要显示那层。
+      if (fur.isGL === false) { fur.dispose(); fur = null; stage.dataset.engine = 'warp-clean'; return; }
       soft = Soft.create({
         cols: FUR_COLS, rows: FUR_ROWS,
         width: BODY.w, height: BODY.h,
@@ -582,8 +605,8 @@ const DBG = new URLSearchParams(location.search);
       furDpr = dpr;
       fur.setMesh(soft.vertices());
       fur.setLift(DBG.get('nolift') ? null : soft.lift());
-      fur.render();
-      stage.dataset.engine = fur.isGL === false ? 'fur-soft' : 'fur-gl';
+      if (!fur.render() || fur.isGL === false) { fur.dispose(); fur = null; soft = null; stage.dataset.engine = 'warp-clean'; return; }
+      stage.dataset.engine = 'fur-gl';
     } catch (err) {
       fur = null; soft = null;
       stage.dataset.engine = 'fur-err: ' + (err && err.message || err);
@@ -649,7 +672,8 @@ const DBG = new URLSearchParams(location.search);
         ? 0.05 + 0.13 * state.pressure * (0.45 + 0.55 * state.glide)
         : 0.03;
       fur.setLight(lx, ly, (DBG.get('nolift') || DBG.get('nolight')) ? 0 : lit);
-      fur.render();
+      // 上下文丢失后 render() 会切换到软件层；当帧直接回到透明的 Warp。
+      if (!fur.render() || fur.isGL === false) { fur.dispose(); fur = null; soft = null; stage.dataset.engine = 'warp-clean'; return false; }
       ctx.save();
       ctx.translate(cxOf(), cyOf());
       ctx.scale(cam.scale, cam.scale);
@@ -657,7 +681,7 @@ const DBG = new URLSearchParams(location.search);
       ctx.drawImage(furCanvas, BODY.x, BODY.y, BODY.w, BODY.h);
       ctx.restore();
       return true;
-    } catch (err) { fur = null; soft = null; return false; }
+    } catch (err) { if (fur && fur.dispose) { try { fur.dispose(); } catch (_) {} } fur = null; soft = null; stage.dataset.engine = 'warp-clean'; return false; }
   }
   const cxOf = () => BODY.x + BODY.w / 2;
   const cyOf = () => BODY.y + BODY.h / 2;
@@ -759,8 +783,11 @@ const DBG = new URLSearchParams(location.search);
 
     // ---- 数值 HUD ----
     const pct = Math.round(state.purr * 100);
-    meterFill.style.width = pct + '%';
-    meterNum.textContent = pct + '%';
+    if (meterNum.textContent !== pct + '%') { meterFill.style.width = pct + '%'; meterNum.textContent = pct + '%'; }
+    if (mood) {
+      const phrase = state.resting ? '让灰灰歇一会儿' : pct >= 70 ? '舒服得打呼噜' : pct >= 35 ? '灰灰开始眯眼了' : pct > 0 ? '好喜欢你轻轻摸' : '灰灰在等你摸摸';
+      if (phrase !== lastMood) { mood.textContent = phrase; lastMood = phrase; }
+    }
 
     /* ================= 画面 ================= */
     ctx.clearRect(0, 0, W, H);
@@ -851,8 +878,18 @@ const DBG = new URLSearchParams(location.search);
 
     drawPurrArcs(state.purr);
 
-    // 手（毛尖已与手在同一层合成）
-    drawHand(state.pawX, state.pawY, state.pawAlpha);
+    // 触点小光圈，不再用巨大的真人手挡住猫脸；旧手只留调试开关。
+    if (DBG.get('realhand') === '1') drawHand(state.pawX, state.pawY, state.pawAlpha);
+    else if (state.pawAlpha > 0.02 && onCat({ x: state.pawX, y: state.pawY })) {
+      const r = 22 + 12 * state.pressure;
+      ctx.save(); ctx.translate(state.pawX, state.pawY);
+      ctx.globalAlpha = state.pawAlpha * (state.down ? 0.75 : 0.3);
+      ctx.strokeStyle = '#a75a32'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha *= 0.22; ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   resize();

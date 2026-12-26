@@ -309,9 +309,10 @@
     <div class="wrap">
       <div class="pet-head reveal">
         <p class="eyebrow">BONUS / PET THE CAT</p>
-        <h2 id="petTitle">来<span class="hl-dark">摸摸灰灰</span>吧</h2>
-        <p>顺着毛从前往后轻轻撸，或者拉一下尾巴。摸对了它会眯眼打呼，尾巴也会自己晃。</p>
+        <h2 id="petTitle">来<span class="hl">摸摸灰灰</span>吧</h2>
+        <p>这只小毛球正等你呢。顺着背轻轻摸，它会慢慢眯眼、打呼；也可以让它歇会儿。</p>
       </div>
+      <div class="pet-room">
       <div class="pet-stage" id="petStage" tabindex="0" role="application"
            aria-keyshortcuts="Space T"
            aria-describedby="petStageDesc"
@@ -321,26 +322,33 @@
         <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" width="1141" height="845"
              alt="灰灰趴着抬头看镜头的照片" decoding="async">
         <canvas id="petCanvas" role="img"
-                aria-label="灰灰趴着的俯视插画：一只张开的手停在被摸的猫背上"
+                aria-label="灰灰放松地趴着，轻轻抚摸时会有柔和的光圈与呼噜反馈"
                 aria-describedby="petStageDesc"></canvas>
         <div class="pet-hint" id="petHint" aria-hidden="true">
           <span class="pet-hint-pointer">🐾 顺着背轻轻撸</span>
-          <span class="pet-hint-touch">👆 按住猫背，来回拖动</span>
+          <span class="pet-hint-touch">先点开始摸摸，再轻轻滑动</span>
         </div>
+        <div class="pet-pawprint" id="petPaw" aria-hidden="true">🐾</div>
+      </div>
+      <aside class="pet-console" aria-label="灰灰的状态和摸摸操作">
+        <p class="eyebrow">HUIHUI'S NAP TIME</p>
+        <h3 id="petMood">灰灰在等你摸摸</h3>
+        <p class="pet-console-note">摸摸不是打分比赛，舒服就好。</p>
         <div class="pet-meter" role="group" aria-label="呼噜值">
           <span aria-hidden="true">呼噜值</span>
           <div class="pet-meter-bar" id="petMeterBar" role="progressbar"
                aria-label="呼噜值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="petMeterFill"></i></div>
           <strong id="petMeterNum" aria-hidden="true">0%</strong>
         </div>
-        <button class="pet-sound" id="petSound" type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button>
-        <div class="pet-pawprint" id="petPaw" aria-hidden="true">🐾</div>
-      </div>
-      <div class="pet-tools" role="group" aria-label="摸灰灰的快捷操作">
-        <button type="button" class="pet-tool" data-pet="back">摸背 <span>Space</span></button>
-        <button type="button" class="pet-tool" data-pet="head">摸头</button>
-        <button type="button" class="pet-tool" data-pet="tail">拉尾巴 <span>T</span></button>
-        <button type="button" class="pet-tool" data-pet="rest">让它歇会儿</button>
+        <div class="pet-sound-row"><span>呼噜声</span><button class="pet-sound" id="petSound" type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button></div>
+        <button type="button" class="pet-touch-toggle" id="petTouchToggle" aria-controls="petStage" aria-pressed="false">开始摸摸</button>
+        <div class="pet-tools" role="group" aria-label="摸灰灰的快捷操作">
+          <button type="button" class="pet-tool" data-pet="back">摸背 <span>Space</span></button>
+          <button type="button" class="pet-tool" data-pet="head">摸头</button>
+          <button type="button" class="pet-tool" data-pet="tail">轻逗尾巴 <span>T</span></button>
+          <button type="button" class="pet-tool" data-pet="rest">让它歇会儿</button>
+        </div>
+      </aside>
       </div>
       <!-- 键盘模式提示：触屏环境由 CSS 隐藏（见 style.css「pet stage a11y」小节） -->
       <p class="pet-kbd-hint" id="petKbdHint">
@@ -348,7 +356,7 @@
       </p>
       <p class="pet-fallback-note">摸灰灰需要开启 JavaScript，先看看照片吧。</p>
       <!-- 读屏专用说明：画布本身没有可读内容，手势规则全靠这段文字 -->
-      <p class="pet-sr-only" id="petStageDesc">这是一张灰灰俯视的互动插画。把指针或手指按在猫背上，顺着毛从左上往右下拖动就能摸它：呼噜值会上升，它会眯眼、耳朵往后贴。按住尾巴拖动可以让尾巴跟着摆动。键盘操作：Tab 到画布后，按空格摸背、按 T 摸尾巴，也可以使用下方的按钮。呼噜值的变化会用语音播报。</p>
+      <p class="pet-sr-only" id="petStageDesc">灰灰正舒服地趴着。在触屏上先按开始摸摸，然后把手指按在猫背上轻轻滑动；鼠标可直接按住拖动。呼噜值会随抚摸上升，灰灰会眯眼，尾巴会轻轻摆动。按结束摸摸可以恢复普通滚动。键盘操作：Tab 到画布后按空格摸背、T 轻逗尾巴、Esc 结束，也可以使用旁边的按钮。呼噜值的变化会用语音播报。</p>
       <!-- 读屏播报区：内容由下方内联脚本按档位节流写入，避免每帧刷新刷屏 -->
       <p class="pet-sr-only" id="petMeterLive" role="status" aria-live="polite" aria-atomic="true"></p>
       <script>
