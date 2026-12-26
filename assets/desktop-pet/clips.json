@@ -11,12 +11,11 @@
     "walk_b": "K1",
     "groom": "K3",
     "yawn": "K4",
-    "eat_down": "K2",
     "eat_chew": "K1",
     "startle": "K5"
   },
 
-  "pendingPoses": ["walk_a", "walk_b", "groom", "yawn", "eat_down", "eat_chew", "startle"],
+  "pendingPoses": ["walk_a", "walk_b", "groom", "yawn", "eat_chew", "startle"],
 
   "poseGaps": {
     "dangle": "drag 目前用 K5 近似（抬爪 + 纵向拉长 + 慢摆）。若之后生成四肢自然下垂的悬空姿态，只需把 drag 三个 key 的 pose 换成它，其余数值可原样沿用。"
@@ -183,9 +182,9 @@
       "loop": "loop",
       "ease": "sine",
       "keys": [
-        { "t": 0, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
-        { "t": 2500, "pose": "K7", "dx": 0, "dy": -0.003, "sx": 1.006, "sy": 1.014, "rot": 0.2 },
-        { "t": 5000, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
+        { "t": 0, "pose": "sleep", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 2500, "pose": "sleep", "dx": 0, "dy": -0.003, "sx": 1.006, "sy": 1.014, "rot": 0.2 },
+        { "t": 5000, "pose": "sleep", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
       ]
     },
 
@@ -193,11 +192,11 @@
       "loop": "none",
       "ease": "cubic",
       "keys": [
-        { "t": 0, "pose": "K7", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
-        { "t": 260, "pose": "K7", "dx": 0, "dy": 0.004, "sx": 1.004, "sy": 0.990, "rot": -0.8 },
-        { "t": 880, "pose": "K2", "dx": 0, "dy": 0.018, "sx": 1.030, "sy": 0.966, "rot": 1.4 },
-        { "t": 1500, "pose": "K2", "dx": 0, "dy": -0.006, "sx": 0.972, "sy": 1.034, "rot": -1.8 },
-        { "t": 1900, "pose": "K2", "dx": 0, "dy": 0, "sx": 0.992, "sy": 1.006, "rot": -0.6 },
+        { "t": 0, "pose": "sleep", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 },
+        { "t": 260, "pose": "sleep", "dx": 0, "dy": 0.004, "sx": 1.004, "sy": 0.990, "rot": -0.8 },
+        { "t": 880, "pose": "wake_01", "dx": 0, "dy": 0.018, "sx": 1.030, "sy": 0.966, "rot": 1.4 },
+        { "t": 1500, "pose": "wake_02", "dx": 0, "dy": -0.006, "sx": 0.972, "sy": 1.034, "rot": -1.8 },
+        { "t": 1900, "pose": "wake_02", "dx": 0, "dy": 0, "sx": 0.992, "sy": 1.006, "rot": -0.6 },
         { "t": 2300, "pose": "K1", "dx": 0, "dy": 0, "sx": 1, "sy": 1, "rot": 0 }
       ]
     },
