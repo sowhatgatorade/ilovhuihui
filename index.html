@@ -169,7 +169,7 @@
       <div class="gallery-grid" id="galleryGrid"><!-- 由 js/main.js 渲染 --></div>
 
       <details class="archive-disclosure" id="all-photos">
-        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="photosSummaryCount">190 张</strong> 照片</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
+        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="photosSummaryCount">190 张</strong>照片</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
         <div class="archive-block">
         <div class="archive-head">
           <div>
@@ -199,7 +199,7 @@
       <p class="video-note">有它刷手机的、打呼的、扑拖鞋的，也有手机里存了很久的零碎片段。点开才会播放，不会在页面里自己响。</p>
 
       <details class="archive-disclosure" id="all-videos">
-        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="videosSummaryCount">24 段</strong> 视频</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
+        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="videosSummaryCount">24 段</strong>视频</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
         <div class="archive-block video-archive">
         <div class="archive-head">
           <div>
@@ -316,7 +316,7 @@
       <div class="pet-stage" id="petStage" tabindex="0" role="application"
            aria-keyshortcuts="Space T"
            aria-describedby="petStageDesc"
-           aria-label="交互式摸猫区域：移动鼠标或手指抚摸灰灰，按空格摸背，按 T 摸尾巴">
+           aria-label="交互式摸猫区域：触屏先按开始摸摸，鼠标可直接按住拖动；按空格摸背，按 T 轻逗尾巴">
         <div class="pet-cloth" aria-hidden="true"></div>
         <!-- 无 JS 降级：脚本没跑起来时画布是空的，用整猫照片顶上；有 JS 时由 CSS 隐藏 -->
         <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" width="1141" height="845"
@@ -352,11 +352,11 @@
       </div>
       <!-- 键盘模式提示：触屏环境由 CSS 隐藏（见 style.css「pet stage a11y」小节） -->
       <p class="pet-kbd-hint" id="petKbdHint">
-        ⌨️ 键盘模式：<kbd>Tab</kbd> 选中上面的画布，<kbd>Space</kbd> 摸背，<kbd>T</kbd> 拉尾巴；也可以用下面的按钮。
+        ⌨️ 键盘模式：<kbd>Tab</kbd> 选中上面的画布，<kbd>Space</kbd> 摸背，<kbd>T</kbd> 轻逗尾巴；也可以使用快捷按钮。
       </p>
       <p class="pet-fallback-note">摸灰灰需要开启 JavaScript，先看看照片吧。</p>
       <!-- 读屏专用说明：画布本身没有可读内容，手势规则全靠这段文字 -->
-      <p class="pet-sr-only" id="petStageDesc">灰灰正舒服地趴着。在触屏上先按开始摸摸，然后把手指按在猫背上轻轻滑动；鼠标可直接按住拖动。呼噜值会随抚摸上升，灰灰会眯眼，尾巴会轻轻摆动。按结束摸摸可以恢复普通滚动。键盘操作：Tab 到画布后按空格摸背、T 轻逗尾巴、Esc 结束，也可以使用旁边的按钮。呼噜值的变化会用语音播报。</p>
+      <p class="pet-sr-only" id="petStageDesc">灰灰正舒服地趴着。在触屏上先按开始摸摸，然后把手指按在猫背上轻轻滑动；鼠标可直接按住拖动。呼噜值会随抚摸上升，灰灰会眯眼，尾巴会轻轻摆动。按结束摸摸可以恢复普通滚动。键盘操作：Tab 到画布后按空格摸背、T 轻逗尾巴、Esc 结束，也可以使用快捷按钮。呼噜值的变化会用语音播报。</p>
       <!-- 读屏播报区：内容由下方内联脚本按档位节流写入，避免每帧刷新刷屏 -->
       <p class="pet-sr-only" id="petMeterLive" role="status" aria-live="polite" aria-atomic="true"></p>
       <script>
