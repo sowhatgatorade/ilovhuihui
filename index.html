@@ -319,7 +319,7 @@
            aria-label="交互式摸猫区域：触屏先按开始摸摸，鼠标可直接按住拖动；按空格摸背，按 T 轻逗尾巴">
         <div class="pet-cloth" aria-hidden="true"></div>
         <!-- 无 JS 降级：脚本没跑起来时画布是空的，用整猫照片顶上；有 JS 时由 CSS 隐藏 -->
-        <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" width="1141" height="845"
+        <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" loading="lazy" width="1141" height="845"
              alt="灰灰趴着抬头看镜头的照片" decoding="async">
         <canvas id="petCanvas" role="img"
                 aria-label="灰灰放松地趴着，轻轻抚摸时会有柔和的光圈与呼噜反馈"
@@ -334,19 +334,20 @@
         <p class="eyebrow">HUIHUI'S NAP TIME</p>
         <h3 id="petMood">灰灰在等你摸摸</h3>
         <p class="pet-console-note">摸摸不是打分比赛，舒服就好。</p>
+        <p class="pet-console-note" id="petLoadStatus" role="status" hidden></p>
         <div class="pet-meter" role="group" aria-label="呼噜值">
           <span aria-hidden="true">呼噜值</span>
           <div class="pet-meter-bar" id="petMeterBar" role="progressbar"
                aria-label="呼噜值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="petMeterFill"></i></div>
           <strong id="petMeterNum" aria-hidden="true">0%</strong>
         </div>
-        <div class="pet-sound-row"><span>呼噜声</span><button class="pet-sound" id="petSound" type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button></div>
-        <button type="button" class="pet-touch-toggle" id="petTouchToggle" aria-controls="petStage" aria-pressed="false">开始摸摸</button>
+        <div class="pet-sound-row"><span>呼噜声</span><button class="pet-sound" id="petSound" disabled type="button" aria-pressed="false" aria-label="开关呼噜声">🔇</button></div>
+        <button type="button" class="pet-touch-toggle" id="petTouchToggle" disabled aria-controls="petStage" aria-pressed="false">开始摸摸</button>
         <div class="pet-tools" role="group" aria-label="摸灰灰的快捷操作">
-          <button type="button" class="pet-tool" data-pet="back">摸背 <span>Space</span></button>
-          <button type="button" class="pet-tool" data-pet="head">摸头</button>
-          <button type="button" class="pet-tool" data-pet="tail">轻逗尾巴 <span>T</span></button>
-          <button type="button" class="pet-tool" data-pet="rest">让它歇会儿</button>
+          <button type="button" class="pet-tool" data-pet="back" disabled>摸背 <span>Space</span></button>
+          <button type="button" class="pet-tool" data-pet="head" disabled>摸头</button>
+          <button type="button" class="pet-tool" data-pet="tail" disabled>轻逗尾巴 <span>T</span></button>
+          <button type="button" class="pet-tool" data-pet="rest" disabled>让它歇会儿</button>
         </div>
       </aside>
       </div>
@@ -435,10 +436,10 @@
       <div class="egg-humans reveal">
         <div class="egg-humans-photos" role="group" aria-label="焕佳和文卓的照片">
           <figure class="egg-snap">
-            <img src="assets/photos/humans-1.jpg" width="800" height="1000" alt="焕佳和文卓在夜里并肩看向镜头的自拍" decoding="async">
+            <img src="assets/photos/humans-1.jpg" loading="lazy" width="800" height="1000" alt="焕佳和文卓在夜里并肩看向镜头的自拍" decoding="async">
           </figure>
           <figure class="egg-snap">
-            <img src="assets/photos/humans-2.jpg" width="800" height="1000" alt="焕佳和文卓在路边的另一张夜间自拍，女生在前男生在后" decoding="async">
+            <img src="assets/photos/humans-2.jpg" loading="lazy" width="800" height="1000" alt="焕佳和文卓在路边的另一张夜间自拍，女生在前男生在后" decoding="async">
           </figure>
         </div>
         <div class="egg-humans-copy">
@@ -494,12 +495,7 @@
 <script src="js/media.js" defer></script>
 <script src="js/main.js" defer></script>
 <script src="js/lightbox-gestures.js" defer></script>
-<script src="js/pet-audio.js" defer></script>
-<script src="js/pet-warp.js" defer></script>
-<script src="js/fur-fibre.js" defer></script>
-<script src="js/fur-surface.js" defer></script>
-<script src="js/soft-body.js" defer></script>
-<script src="js/pet.js" defer></script>
+<script src="js/pet-loader.js" defer></script>
 <script src="js/pet-summon.js" defer></script>
 <script>window.DESKTOP_PET_CONFIG = { skin: '3d' };</script>
 <script src="js/desktop-pet-lines.js" defer></script>

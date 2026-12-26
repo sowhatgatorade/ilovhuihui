@@ -317,13 +317,32 @@
   const timelineMore = $('#timelineMore');
   const majorTimelineIndices = new Set([0, 1, 5, 10, 11]);
   let fullTimeline = false;
+  let timelineImageObserver = null;
+  function loadTimelineImage(img) {
+    if (!img.dataset.src) return;
+    img.src = img.dataset.src;
+    delete img.dataset.src;
+  }
+  function observeTimelineImages() {
+    if (timelineImageObserver) timelineImageObserver.disconnect();
+    const images = [...timelineList.querySelectorAll('img[data-src]')];
+    if (!('IntersectionObserver' in window)) { images.forEach(loadTimelineImage); return; }
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting && entry.target.isConnected) {
+        loadTimelineImage(entry.target);
+        observer.unobserve(entry.target);
+      }
+    },{rootMargin:'360px 0px',threshold:0});
+    timelineImageObserver = observer;
+    images.forEach(img => observer.observe(img));
+  }
   function renderTimeline() {
     if (!timelineList) return;
     const events = fullTimeline ? TIMELINE : TIMELINE.filter((item, index) => majorTimelineIndices.has(index));
     timelineList.innerHTML = events.map((item) => `
       <article class="tl-item" style="--tint:${item.tint}">
         <figure class="tl-art">
-          <img src="${item.img}" alt="${item.alt}" width="800" height="600">
+          <img data-src="${item.img}" alt="${item.alt}" width="800" height="600" decoding="async">
         </figure>
         <span class="tl-dot" aria-hidden="true"></span>
         <div class="tl-copy">
@@ -337,6 +356,7 @@
         </div>
       </article>
     `).join('');
+    observeTimelineImages();
     if (timelineMore) {
       timelineMore.setAttribute('aria-expanded', String(fullTimeline));
       timelineMore.textContent = fullTimeline ? '收起为 5 个关键节点 −' : `展开全部 ${TIMELINE.length} 个故事 ＋`;
