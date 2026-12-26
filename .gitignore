@@ -27,3 +27,6 @@ scripts/__pycache__/
 .tmp-*/
 __pycache__/
 *.pyc
+
+deploy/github-token.txt
+deploy/pages-token.txt
