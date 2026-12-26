@@ -61,7 +61,6 @@
         <div class="hero-chips" aria-label="灰灰的标签">
           <span class="chip chip-yellow">金吉拉</span>
           <span class="chip chip-mint">男孩子</span>
-          <span class="chip chip-pink">2026.05.03 出生</span>
           <span class="chip chip-sky">会打呼</span>
         </div>
         <div class="hero-actions">
@@ -73,9 +72,6 @@
           现在，灰灰 <strong id="ageNow">7 个月 20 天</strong>
           <span class="dot-sep" aria-hidden="true">·</span>
           距 1 岁生日还有 <strong id="birthdayLeft">131</strong> 天
-        </p>
-        <p class="hero-age hero-ticker">
-          出生至今 <strong id="aliveTicker">235 天 14:52:33</strong>
         </p>
       </div>
 
@@ -95,10 +91,7 @@
     </div>
 
     <div class="marquee" aria-hidden="true">
-      <div class="marquee-inner">
-        <span class="marquee-group">灰灰 <i>·</i> 金吉拉 <i>·</i> 男孩子 <i>·</i> 2026.05.03 出生 <i>·</i> 2026.09 到家 <i>·</i> 2026.10 搬家 <i>·</i> 爱喝水 <i>·</i> 爱玩逗猫棒 <i>·</i> 不踩奶了（退休） <i>·</i> 湿粮要埋 <i>·</i></span>
-        <span class="marquee-group">灰灰 <i>·</i> 金吉拉 <i>·</i> 男孩子 <i>·</i> 2026.05.03 出生 <i>·</i> 2026.09 到家 <i>·</i> 2026.10 搬家 <i>·</i> 爱喝水 <i>·</i> 爱玩逗猫棒 <i>·</i> 不踩奶了（退休） <i>·</i> 湿粮要埋 <i>·</i></span>
-      </div>
+      <div class="marquee-inner"><span class="marquee-group">今天也在爱灰灰 <i>·</i> 慢慢长大，慢慢记录</span></div>
     </div>
   </section>
 
@@ -159,6 +152,7 @@
       </div>
 
       <div class="timeline" id="timelineList"><!-- 由 js/main.js 根据 TIMELINE 渲染 --></div>
+      <div class="home-more"><button class="btn btn-ghost" id="timelineMore" type="button" aria-controls="timelineList" aria-expanded="false">展开全部 12 个故事 <span aria-hidden="true">＋</span></button></div>
     </div>
   </section>
 
@@ -168,22 +162,25 @@
       <div class="section-head reveal">
         <p class="eyebrow">03 / PHOTO WALL</p>
         <h2 id="galleryTitle">灰灰的<span class="hl">照片墙</span></h2>
-        <p class="section-sub">先看一圈精选，再往下翻完整相册。人类的、灰灰的，全都在这里了。</p>
+        <p class="section-sub">先看几张最喜欢的照片，想慢慢翻的时候，再打开完整相册。</p>
       </div>
 
       <div class="filters" id="filters" role="group" aria-label="照片分类"></div>
       <div class="gallery-grid" id="galleryGrid"><!-- 由 js/main.js 渲染 --></div>
 
-      <div class="archive-block">
-        <div class="archive-head" id="all-photos">
+      <details class="archive-disclosure" id="all-photos">
+        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="photosSummaryCount">190 张</strong> 照片</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
+        <div class="archive-block">
+        <div class="archive-head">
           <div>
             <p class="eyebrow">THE FULL ROLL</p>
             <h3>全部照片 <span class="archive-total" id="archiveTotal">190 张</span></h3>
           </div>
           <div class="archive-filters" id="archiveFilters" role="group" aria-label="按主角筛选全部照片"></div>
         </div>
-        <div class="archive-grid" id="archiveGrid"><!-- 由 js/main.js 渲染 --></div>
-      </div>
+        <div class="archive-grid" id="archiveGrid"><!-- 打开相册后渲染 --></div>
+        </div>
+      </details>
 
       <p class="gallery-note">点开任意一张可以放大，← → 键翻页，Esc 关闭。想看会动的，继续往下走。</p>
     </div>
@@ -201,15 +198,18 @@
       <div class="video-grid" id="videoGrid"><!-- 由 js/main.js 渲染 --></div>
       <p class="video-note">有它刷手机的、打呼的、扑拖鞋的，也有手机里存了很久的零碎片段。点开才会播放，不会在页面里自己响。</p>
 
-      <div class="archive-block video-archive" id="all-videos">
+      <details class="archive-disclosure" id="all-videos">
+        <summary class="archive-summary"><span><span class="when-closed">看全部</span><span class="when-open">收起</span> <strong id="videosSummaryCount">24 段</strong> 视频</span><span class="archive-chevron" aria-hidden="true">＋</span></summary>
+        <div class="archive-block video-archive">
         <div class="archive-head">
           <div>
             <p class="eyebrow">THE FULL REEL</p>
             <h3>全部视频 <span class="archive-total" id="videoTotal">24 段</span></h3>
           </div>
         </div>
-        <div class="video-archive-grid" id="videoArchiveGrid"><!-- 由 js/main.js 渲染 --></div>
-      </div>
+        <div class="video-archive-grid" id="videoArchiveGrid"><!-- 打开后渲染 --></div>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -410,7 +410,7 @@
       <div class="eggs-head reveal">
         <p class="eyebrow">07 / EASTER EGGS</p>
         <h2 id="eggsTitle">藏在页面里的<span class="hl-dark">小彩蛋</span></h2>
-        <p>首屏小徽章里，灰灰的眼睛会跟着鼠标转；点它会呼噜一声，同时把页面底部那只桌宠叫下来（再点一下送它回窝）。在空白处点一下，会留下小爪印。还有两个小按钮，试试看——</p>
+        <p>点一下首屏的小徽章，灰灰会呼噜呼噜，出来陪你或回窝休息。在空白处点一下，会留下小爪印。还有两个小按钮，试试看——</p>
       </div>
       <div class="egg-actions reveal">
         <button class="egg-btn" type="button" data-egg="purr" data-icon="😽">

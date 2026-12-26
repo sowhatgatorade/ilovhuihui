@@ -86,8 +86,8 @@
     if (aliveTickerEl) aliveTickerEl.textContent = aliveBreakdown(now);
   }
   renderAgeLine();
-  // 每秒跳动；跨天/跨月时其余字段也顺带自动刷新
-  setInterval(renderAgeLine, 1000);
+  // 首页只展示日龄与生日倒计时；不再每秒跳动。
+  setInterval(renderAgeLine, 60000);
 
   /* ------------------------------------------------------------------ toast */
   const toastEl = $('#toast');
@@ -314,9 +314,14 @@
   ];
 
   const timelineList = $('#timelineList');
-  if (timelineList) {
-    timelineList.innerHTML = TIMELINE.map((item) => `
-      <article class="tl-item reveal" style="--tint:${item.tint}">
+  const timelineMore = $('#timelineMore');
+  const majorTimelineIndices = new Set([0, 1, 5, 10, 11]);
+  let fullTimeline = false;
+  function renderTimeline() {
+    if (!timelineList) return;
+    const events = fullTimeline ? TIMELINE : TIMELINE.filter((item, index) => majorTimelineIndices.has(index));
+    timelineList.innerHTML = events.map((item) => `
+      <article class="tl-item" style="--tint:${item.tint}">
         <figure class="tl-art">
           <img src="${item.img}" alt="${item.alt}" width="800" height="600">
         </figure>
@@ -332,7 +337,13 @@
         </div>
       </article>
     `).join('');
+    if (timelineMore) {
+      timelineMore.setAttribute('aria-expanded', String(fullTimeline));
+      timelineMore.textContent = fullTimeline ? '收起为 5 个关键节点 −' : `展开全部 ${TIMELINE.length} 个故事 ＋`;
+    }
   }
+  renderTimeline();
+  if (timelineMore) timelineMore.addEventListener('click', () => { fullTimeline = !fullTimeline; renderTimeline(); });
 
   /* ------------------------------------------------------------------ gallery */
   const MEDIA = window.SITE_MEDIA || { categories: ['全部'], photos: [], videos: [] };
@@ -342,7 +353,10 @@
   const filtersEl = $('#filters');
   const galleryGrid = $('#galleryGrid');
   const activePhotos = [];
-  const curatedPhotos = PHOTOS.map((item, index) => ({ item, index })).filter(({ item }) => item.curated);
+  // 9 张首页精选：三类各 3 张。保留原始索引，灯箱沿用全量数据。
+  const homePhotoIds = ['g01', 'g02', 'g03', 'g10', 'g05', 'g06', 'g04', 'g26', 'g15'];
+  const curatedPhotos = homePhotoIds.map(id => PHOTOS.findIndex(item => item.id === id))
+    .filter(index => index >= 0).map(index => ({ item: PHOTOS[index], index }));
 
   function applyGalleryFilter(filter) {
     activePhotos.length = 0;
@@ -365,7 +379,7 @@
       const rot = rotations[renderIndex % rotations.length];
       return `
         <button class="g-card" type="button" style="--rot:${rot}deg;--tint:${item.tint};--ar:${item.ratio}" data-cat="${escapeHtml(item.tag)}" data-photo="${index}" aria-label="查看照片：${escapeHtml(item.title)}">
-          <img class="g-media" src="${item.src}" srcset="${item.srcset}" sizes="(max-width: 600px) 92vw, (max-width: 960px) 46vw, 32vw" width="${item.width}" height="${item.height}" alt="${escapeHtml(item.alt)}">
+          <img class="g-media" src="${item.src}" srcset="${item.srcset}" sizes="(max-width: 600px) 44vw, (max-width: 960px) 46vw, 32vw" width="${item.width}" height="${item.height}" loading="lazy" decoding="async" alt="${escapeHtml(item.alt)}">
           <span class="g-cap"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.tag)}</span></span>
         </button>
       `;
@@ -385,6 +399,9 @@
   const archiveFiltersEl = $('#archiveFilters');
   const archiveGrid = $('#archiveGrid');
   const archiveTotalEl = $('#archiveTotal');
+  const photosDisclosure = $('#all-photos');
+  const photosSummaryCount = $('#photosSummaryCount');
+  let photoArchiveRendered = false;
   const ARCHIVE_CATEGORIES = Array.isArray(MEDIA.archiveCategories) && MEDIA.archiveCategories.length
     ? MEDIA.archiveCategories
     : ['全部', '人类', '灰灰'];
@@ -406,6 +423,8 @@
   if (archiveFiltersEl && archiveGrid) {
     const archiveTotal = PHOTOS.length;
     if (archiveTotalEl) archiveTotalEl.textContent = `${archiveTotal} 张`;
+    if (photosSummaryCount) photosSummaryCount.textContent = `${archiveTotal} 张`;
+    if (photosDisclosure && !archiveTotal) photosDisclosure.hidden = true;
 
     archiveFiltersEl.innerHTML = ARCHIVE_CATEGORIES.map((category, index) => {
       const count = category === '全部'
@@ -418,11 +437,20 @@
       `;
     }).join('');
 
-    archiveGrid.innerHTML = PHOTOS.map((item, index) => `
+    function renderFullPhotoArchive() {
+      if (photoArchiveRendered) return;
+      photoArchiveRendered = true;
+      archiveGrid.innerHTML = PHOTOS.map((item, index) => `
       <button class="a-tile" type="button" data-photo="${index}" aria-label="查看照片：${escapeHtml(item.title)}">
         <img src="${item.thumb}" width="600" height="600" loading="lazy" decoding="async" alt="${escapeHtml(item.alt)}">
       </button>
     `).join('');
+      applyArchiveFilter(ARCHIVE_CATEGORIES[0] || '全部');
+    }
+    if (photosDisclosure) {
+      photosDisclosure.addEventListener('toggle', () => { if (photosDisclosure.open) renderFullPhotoArchive(); });
+      if (photosDisclosure.open) renderFullPhotoArchive();
+    } else renderFullPhotoArchive();
 
     archiveFiltersEl.addEventListener('click', (event) => {
       const button = event.target.closest('.archive-filter');
@@ -431,7 +459,6 @@
       applyArchiveFilter(button.dataset.filter);
     });
 
-    applyArchiveFilter(ARCHIVE_CATEGORIES[0] || '全部');
   }
 
   /* ------------------------------------------------------------------ lightbox */
@@ -552,6 +579,9 @@
   const videoGrid = $('#videoGrid');
   const videoArchiveGrid = $('#videoArchiveGrid');
   const videoTotal = $('#videoTotal');
+  const videosDisclosure = $('#all-videos');
+  const videosSummaryCount = $('#videosSummaryCount');
+  let videoArchiveRendered = false;
   const videoModal = $('#videoModal');
   const vmVideo = $('#vmVideo');
   const vmTitle = $('#vmTitle');
@@ -566,22 +596,40 @@
   const videoCardMarkup = (item, index, archive = false) => `
     <button class="v-card${archive ? ' va-card' : ''}${item.wide ? ' is-wide' : ''}" type="button" data-video="${index}" style="--rot:${videoRotations[index % videoRotations.length]}deg;--tint:${item.tint};--ar:${item.ratio}" aria-label="播放视频：${escapeHtml(item.title)}">
       <span class="v-media">
-        <img src="${item.poster}" width="${item.posterWidth}" height="${item.posterHeight}" alt=""${archive ? ' loading="lazy" decoding="async"' : ''}>
+        <img src="${item.poster}" width="${item.posterWidth}" height="${item.posterHeight}" alt="" loading="lazy" decoding="async">
         <span class="v-play" aria-hidden="true">▶</span>
         <span class="v-duration">${escapeHtml(item.durationLabel)}</span>
       </span>
       <span class="v-cap"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.desc)}</span></span>
     </button>
   `;
-  const curatedVideos = VIDEOS.map((item, index) => ({ item, index })).filter(({ item }) => item.curated);
+  const homeVideoIds = ['v02', 'v03', 'v05'];
+  const curatedVideos = homeVideoIds.map(id => VIDEOS.findIndex(item => item.id === id))
+    .filter(index => index >= 0).map(index => ({ item: VIDEOS[index], index }));
 
   if (videoGrid) {
     videoGrid.innerHTML = curatedVideos.map(({ item, index }) => videoCardMarkup(item, index)).join('');
   }
-  if (videoArchiveGrid) {
+  function renderFullVideoArchive() {
+    if (!videoArchiveGrid || videoArchiveRendered) return;
+    videoArchiveRendered = true;
     videoArchiveGrid.innerHTML = VIDEOS.map((item, index) => videoCardMarkup(item, index, true)).join('');
   }
+  if (videosDisclosure) {
+    videosDisclosure.hidden = !VIDEOS.length;
+    videosDisclosure.addEventListener('toggle', () => { if (videosDisclosure.open) renderFullVideoArchive(); });
+    if (videosDisclosure.open) renderFullVideoArchive();
+  } else renderFullVideoArchive();
   if (videoTotal) videoTotal.textContent = `${VIDEOS.length} 段`;
+  if (videosSummaryCount) videosSummaryCount.textContent = `${VIDEOS.length} 段`;
+
+  // 保留旧 #all-photos / #all-videos 链接的直接进入能力。
+  function openLinkedArchive() {
+    if (location.hash === '#all-photos' && photosDisclosure) { photosDisclosure.open = true; }
+    if (location.hash === '#all-videos' && videosDisclosure) { videosDisclosure.open = true; }
+  }
+  window.addEventListener('hashchange', openLinkedArchive);
+  openLinkedArchive();
 
   function openVideoModal(videoIndex, trigger) {
     const item = VIDEOS[videoIndex];

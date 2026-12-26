@@ -2815,3 +2815,37 @@ html:not(.js) .pet-fallback-note {
   color: var(--ink-soft);
 }
 html:not(.js) .pet-stage { cursor: default; }
+
+
+/* Home editorial layout: keep the scrapbook identity; reduce density. */
+.hero .chip { box-shadow: 1px 2px 0 rgba(43,42,38,.16); }
+.hero .chip-mint, .hero .chip-sky { background: var(--cream); }
+.marquee { transform:none; width:100%; margin-left:0; }
+.marquee-inner { animation:none !important; width:100%; justify-content:center; }
+.marquee-group { padding:8px 12px; font-size:.82rem; white-space:normal; text-align:center; }
+.marquee-group + .marquee-group { display: none; }
+.home-more { display:flex; justify-content:center; margin:30px auto 4px; }
+.archive-disclosure { margin: 26px auto 0; scroll-margin-top: 96px; }
+.archive-disclosure[hidden] { display:none; }
+.archive-summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:15px 20px; max-width:420px; margin:0 auto; border:2px solid var(--ink); border-radius:999px; background:var(--cream); box-shadow:3px 4px 0 rgba(43,42,38,.17); font-weight:700; cursor:pointer; }
+.archive-summary::-webkit-details-marker { display:none; }
+.archive-summary strong { color:var(--orange-deep); }
+.archive-summary:focus-visible { outline:3px solid var(--orange-deep); outline-offset:4px; }
+.archive-chevron { font-size:1.3rem; line-height:1; transition:transform .2s ease; }
+.archive-disclosure[open] .archive-chevron { transform:rotate(45deg); }
+.archive-disclosure .when-open, .archive-disclosure[open] .when-closed { display:none; }
+.archive-disclosure[open] .when-open { display:inline; }
+.archive-disclosure .archive-head { margin-top:24px; }
+#videoGrid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#videoGrid .v-card.is-wide { grid-column:auto; }
+@media(max-width:960px) { #videoGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) {
+  .gallery-grid { column-count:2; column-gap:14px; }
+  .g-card { padding:7px 7px 9px; margin-bottom:16px; border-radius:12px; }
+  .g-card::before { width:34px; height:12px; top:-7px; }
+  .g-cap { padding:6px 1px 0; display:block; }
+  .g-cap strong { font-size:.86rem; }
+  .g-cap span { display:none; }
+  #videoGrid { grid-template-columns:1fr; }
+  .archive-summary { padding:13px 16px; }
+}
