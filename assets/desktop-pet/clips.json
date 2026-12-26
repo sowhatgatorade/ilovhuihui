@@ -11,11 +11,10 @@
     "walk_b": "K1",
     "groom": "K3",
     "yawn": "K4",
-    "eat_chew": "K1",
     "startle": "K5"
   },
 
-  "pendingPoses": ["walk_a", "walk_b", "groom", "yawn", "eat_chew", "startle"],
+  "pendingPoses": ["walk_a", "walk_b", "groom", "yawn", "startle"],
 
   "poseGaps": {
     "dangle": "drag 目前用 K5 近似（抬爪 + 纵向拉长 + 慢摆）。若之后生成四肢自然下垂的悬空姿态，只需把 drag 三个 key 的 pose 换成它，其余数值可原样沿用。"

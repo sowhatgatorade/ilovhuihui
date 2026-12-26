@@ -658,8 +658,12 @@
     var s = b.s;
     var feetY = S.pet.y;
     var rot = ((S.pet.rot + (f ? f.rot : 0)) * Math.PI) / 180;
-    var dxPx = f ? f.dx * 894 * s : 0;
-    var dyPx = f ? f.dy * 894 * s : 0;
+    // clips.json 里的 dx/dy 是「占基准高度的比例」，基准高度取 manifest 里 K1 的声明高度，
+    // 不再写死 894：换一套图（208 档）时位移会跟着同比例缩放，不会放大 4 倍。
+    var bk = bank();
+    var refH = (bk && bk.manifest && bk.manifest.poses && bk.manifest.poses.K1 && bk.manifest.poses.K1.h) || 894;
+    var dxPx = f ? f.dx * refH * s : 0;
+    var dyPx = f ? f.dy * refH * s : 0;
     var sy = (f ? f.sy : 1) - S.pet.imp * 0.9;
     var sx = (f ? f.sx : 1) + S.pet.imp * 0.9;
 
