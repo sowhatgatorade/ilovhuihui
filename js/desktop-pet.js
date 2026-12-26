@@ -59,6 +59,10 @@
     sleepAt: 0,
     hidden: false,
     fled: false,
+    reading: false,
+    clipLoading: false,
+    clipGeneration: 0,
+    lastDrawn: null,
     hasPhoto: false,
     snack: null,
     particles: [],
@@ -130,49 +134,58 @@
       w: meta.w || img.width,
       h: meta.h || img.height,
       feet: meta.feet == null ? img.height : meta.feet,
-      cx: meta.cx == null ? 0.5 : meta.cx
+      cx: meta.cx == null ? 0.5 : meta.cx,
+      grabX: meta.grabX, grabY: meta.grabY
     };
   }
 
-  // 先只等「站立 + 眨眼」两帧，首帧就能画；其余帧慢慢补齐，手机流量不炸
+  // Lazy by use: only request K1 at startup; the current action requests its own poses.
+  // One promise per URL, including aliases K1/K8; completed and failed requests are cached.
+  function requestPose(b, name) {
+    if (!b || !name || !b.manifest.poses[name]) return Promise.resolve(null);
+    if (b.poses[name]) return Promise.resolve(b.poses[name]);
+    var meta = b.manifest.poses[name];
+    var key = b.dir + meta.src;
+    if (!b.requests[key]) b.requests[key] = loadImage(key);
+    return b.requests[key].then(function (img) {
+      if (!img) return null;
+      return b.poses[name] || (b.poses[name] = poseEntry(name, meta, img));
+    });
+  }
   function loadBank(skin) {
     if (S.banks[skin]) return Promise.resolve(S.banks[skin]);
     var dir = CFG.base + skin + '/';
     return loadJSON(dir + 'manifest.json').then(function (man) {
-      if (!man) return null;
-      var poses = {};
-      var bank = { manifest: man, poses: poses };
-      S.banks[skin] = bank;
-      var names = Object.keys(man.poses || {});
-      var first = names.filter(function (n) { return n === 'K1' || n === 'K8'; });
-      var rest = names.filter(function (n) { return first.indexOf(n) < 0; });
-      return Promise.all(first.map(function (n) {
-        return loadImage(dir + man.poses[n].src).then(function (img) {
-          if (img) poses[n] = poseEntry(n, man.poses[n], img);
-        });
-      })).then(function () {
-        rest.forEach(function (n, i) {
-          setTimeout(function () {
-            loadImage(dir + man.poses[n].src).then(function (img) {
-              if (img) poses[n] = poseEntry(n, man.poses[n], img);
-            });
-          }, 40 * i);
-        });
-        return bank;
+      if (!man || !man.poses || !man.poses.K1) return null;
+      var b = { manifest: man, poses: {}, requests: {}, dir: dir };
+      return requestPose(b, 'K1').then(function (p) {
+        if (!p) return null;
+        S.banks[skin] = b;
+        return b;
       });
     });
   }
-
   function bank() { return S.banks[S.skin] || null; }
-
+  function exactPose(name) {
+    var b = bank();
+    if (!b || !name) return null;
+    var fb = (S.fallback || {})[name];
+    return b.poses[name] || (fb && b.poses[fb]) || null;
+  }
   function poseOf(name) {
     var b = bank();
     if (!b) return null;
-    if (b.poses[name]) return b.poses[name];
-    // 姿势还没画好时，按 clips.json 的 poseFallback 用最接近的（groom→K3、yawn→K4…）
-    var fb = (S.fallback || {})[name];
-    if (fb && b.poses[fb]) return b.poses[fb];
-    return b.poses.K1 || b.poses[Object.keys(b.poses)[0]] || null;
+    // Never jump to K1 when an action frame is still loading.
+    return exactPose(name) || S.lastDrawn || b.poses.K1 || null;
+  }
+  function requestClip(clip) {
+    var b = bank();
+    if (!b) return Promise.resolve([]);
+    var names = Array.from(new Set(clip.keys.map(function(k) { return k.pose || 'K1'; })));
+    return Promise.all(names.map(function(name) {
+      var wanted = b.manifest.poses[name] ? name : (S.fallback || {})[name];
+      return requestPose(b, wanted);
+    }));
   }
 
   function scaleFactor() {
@@ -193,7 +206,7 @@
     ]}
   };
 
-  function clipOf(name) { return S.clips[name] || FALLBACK_CLIPS[name] || null; }
+  function clipOf(name) { var b = bank(); return (b && b.manifest.clips && b.manifest.clips[name]) || S.clips[name] || FALLBACK_CLIPS[name] || null; }
 
   function clipDuration(clip) {
     if (!clip || !clip.keys || !clip.keys.length) return 0;
@@ -230,14 +243,22 @@
     var clip = clipOf(name);
     if (!clip) return false;
     if (S.clipName === name && !opts.force) return true;
-    var prev = S.poseName || null;
+    var prev = S.lastDrawn && S.lastDrawn.name || S.poseName || null;
     S.prevPose = prev;
-    S.poseAlpha = prev ? 0 : 1;
+    S.poseAlpha = 1;
     S.clip = clip;
     S.clipName = name;
     S.clipT = 0;
     S.clipDir = 1;
     if (opts.mode) S.mode = opts.mode;
+    var generation = ++S.clipGeneration;
+    S.clipLoading = true;
+    requestClip(clip).then(function () {
+      if (generation !== S.clipGeneration) return;
+      S.clipLoading = false;
+      S.clipT = 0;
+      S.poseName = clip.keys[0].pose || 'K1';
+    });
     return true;
   }
 
@@ -318,7 +339,7 @@
   function showBubble(text, ms) {
     S.bubbleText = text;
     S.bubbleUntil = performance.now() + ms;
-    if (!el.bubble) return;
+    if (!el.bubble || S.hidden || S.reading) return;
     el.bubble.textContent = text;
     el.bubble.classList.add('is-on');
     el.bubble.setAttribute('aria-hidden', 'false');
@@ -418,10 +439,15 @@
     var p = S.pet;
     if (S.mode === 'drag') {
       // 拖动时跟手（带一点滞后，像拎着后颈）
-      p.x += (S.pointer.x - p.x) * Math.min(1, dt * 22);
-      p.y += (S.pointer.y - 30 - p.y) * Math.min(1, dt * 22);
-      p.vx = 0; p.vy = 0;
+      var g = exactPose('dangle-tall') || poseOf(S.poseName);
+      var sc = scaleFactor();
       p.rot = clamp(S.pointer.vx * 0.08, -14, 14);
+      var theta = p.rot * Math.PI / 180;
+      var ax = g && g.grabX != null ? (g.grabX - g.cx * g.w) * sc * S.facing : 0;
+      var ay = g && g.grabY != null ? (g.grabY - g.feet) * sc : -30;
+      p.x = S.pointer.x - (ax * Math.cos(theta) - ay * Math.sin(theta));
+      p.y = S.pointer.y - (ax * Math.sin(theta) + ay * Math.cos(theta));
+      p.vx = 0; p.vy = 0;
       p.grounded = false;
       return;
     }
@@ -532,6 +558,7 @@
 
   function walkTo(x) {
     S.walkTarget = clamp(x, 50, S.w - 50);
+    S.pet.vx = 0;
     S.facing = S.walkTarget < S.pet.x ? -1 : 1;
     setClip('walk', { mode: 'walk' });
   }
@@ -560,7 +587,7 @@
     step(dt);
 
     // clip 推进
-    if (S.clip) {
+    if (S.clip && !S.clipLoading) {
       var dur = clipDuration(S.clip);
       var loop = S.clip.loop || 'none';
       if (loop === 'pingpong') {
@@ -580,17 +607,18 @@
     S.poseAlpha = Math.min(1, S.poseAlpha + dt * (1000 / 110));
 
     // 姿态名
-    if (S.clip) {
+    if (S.clip && !S.clipLoading) {
       var f = sampleClip(S.clip, S.clipT);
       if (f) S.poseName = f.poseFrom;
     }
 
     // 走路推进
-    if (S.mode === 'walk') {
-      var speed = 96;
-      var dir = S.walkTarget > S.pet.x ? 1 : -1;
-      S.pet.x += dir * speed * dt;
-      if (Math.abs(S.pet.x - S.walkTarget) < 6) {
+    if (S.mode === 'walk' && !S.clipLoading) {
+      var bk = bank();
+      var speed = bk && bk.manifest.walkSpeedSource ? bk.manifest.walkSpeedSource * scaleFactor() * (S.clipName === 'run' ? 3 : 1) : 96;
+      var gap = S.walkTarget - S.pet.x;
+      S.pet.x += Math.sign(gap) * Math.min(Math.abs(gap), speed * dt);
+      if (Math.abs(S.pet.x - S.walkTarget) < 2) {
         S.mode = 'idle';
         S.walkTarget = null;
         if (S.snack && !S.snack.held) {
@@ -607,10 +635,7 @@
     if (S.mode === 'idle' && S.pointer.seen && mouseIdle > FOLLOW_GAP_MS && !S.pointer.down && S.snack == null) {
       var dx = S.pointer.x - S.pet.x;
       if (Math.abs(dx) > 130) {
-        var step2 = Math.sign(dx) * Math.min(1, dt * 20);
-        S.facing = dx > 0 ? 1 : -1;
-        if (S.clipName !== 'walk') setClip('walk', { mode: 'walk' });
-        S.pet.x += Math.sign(dx) * 52 * dt;
+        walkTo(S.pointer.x - Math.sign(dx) * 90);
       } else if (S.clipName === 'walk' && Math.abs(dx) < 120) {
         setClip('idle', { mode: 'idle' });
       }
@@ -622,7 +647,7 @@
       else chooseAction();
       S.nextIdleAt = now + rand(5200, 12000);
     }
-    if (S.mode !== 'sleep' && now - S.lastInput > IDLE_SLEEP_MS) goSleep();
+    if (S.mode === 'idle' && !S.pointer.down && now - S.lastInput > IDLE_SLEEP_MS) goSleep();
 
     // 睡着时冒 Z
     if (S.mode === 'sleep' && Math.random() < dt * 0.8) spawn('zzz', 1);
@@ -650,22 +675,23 @@
   function draw() {
     var ctx = el.ctx;
     ctx.clearRect(0, 0, S.w, S.h);
-    if (!S.ready || S.hidden) return;
+    if (!S.ready || S.hidden || S.reading) return;
     var b = petBox();
     if (!b.p) return;
+    S.lastDrawn = b.p;
 
-    var f = S.clip && !S.reduced ? sampleClip(S.clip, S.clipT) : null;
+    var f = S.clip && !S.reduced && !S.clipLoading ? sampleClip(S.clip, S.clipT) : null;
     var s = b.s;
     var feetY = S.pet.y;
     var rot = ((S.pet.rot + (f ? f.rot : 0)) * Math.PI) / 180;
     // clips.json 里的 dx/dy 是「占基准高度的比例」，基准高度取 manifest 里 K1 的声明高度，
     // 不再写死 894：换一套图（208 档）时位移会跟着同比例缩放，不会放大 4 倍。
     var bk = bank();
-    var refH = (bk && bk.manifest && bk.manifest.poses && bk.manifest.poses.K1 && bk.manifest.poses.K1.h) || 894;
+    var refH = (bk && (bk.manifest.referenceHeight || (bk.manifest.poses.K1 || {}).h)) || 894;
     var dxPx = f ? f.dx * refH * s : 0;
     var dyPx = f ? f.dy * refH * s : 0;
-    var sy = (f ? f.sy : 1) - S.pet.imp * 0.9;
-    var sx = (f ? f.sx : 1) + S.pet.imp * 0.9;
+    var sy = (f ? f.sy : 1) - (S.mode === 'drag' ? 0 : S.pet.imp * 0.9);
+    var sx = (f ? f.sx : 1) + (S.mode === 'drag' ? 0 : S.pet.imp * 0.9);
 
     // 影子
     var airH = clamp((S.groundY - feetY) / 340, 0, 1);
@@ -698,7 +724,7 @@
       var pp = poseOf(S.prevPose);
       if (pp) drawOne(ctx, pp, s, alphaPrev);
     }
-    drawOne(ctx, b.p, s, S.poseAlpha);
+    drawOne(ctx, b.p, s, 1);
     ctx.restore();
 
     drawParticles(ctx);
@@ -734,6 +760,7 @@
 
   /* ------------------------------------------------------------ 交互事件 */
   function hitTest(x, y) {
+    if (!S.ready || S.hidden || S.reading) return false;
     var b = petBox();
     if (!b.p) return false;
     var w = b.w * 0.78, h = b.h * 0.92;
@@ -749,6 +776,7 @@
     if (S.pointer.moved < 9999) S.pointer.moved += Math.abs(S.pointer.vx) + Math.abs(S.pointer.vy);
     S.pointer.lastX = px; S.pointer.lastY = py;
     if (!S.pointer.down) {
+      S.pointer.seen = true;
       var over = hitTest(px, py);
       document.documentElement.classList.toggle('hhp-over', over);
       if (over) S.lastInput = performance.now();
@@ -875,7 +903,7 @@
   }
 
   function openMenu(x, y) {
-    if (!el.menu) return;
+    if (!el.menu || S.hidden || S.reading) return;
     hideBubble();
     el.menu.innerHTML = '';
     menuItems().forEach(function (it) {
@@ -968,60 +996,59 @@
       S.prevPose = S.poseName;
       S.poseAlpha = 0;
       S.skin = skin;
+      S.lastDrawn = b.poses.K1;
+      S.poseName = 'K1';
       lsSet('skin', skin);
       S.clipName = '';
       setClip('startle', { force: true });
     });
   }
 
+  function syncVisibility() {
+    el.canvas.style.opacity = S.hidden || S.reading ? '0' : '1';
+    if (el.recall) el.recall.hidden = !S.hidden || S.reading;
+    if (S.hidden || S.reading) {
+      S.bubbleUntil = 0; hideBubble(); closeMenu();
+      document.documentElement.classList.remove('hhp-over', 'hhp-dragging');
+      S.holding = false; S.pointer.down = false;
+      if (S.dragged || S.mode === 'drag') {
+        S.dragged = false; S.mode = 'idle';
+        S.pet.grounded = true; S.pet.y = S.groundY;
+        setClip('idle', { force: true });
+      }
+    }
+  }
   function hide() {
-    S.hidden = true;
-    el.canvas.style.opacity = '0';
-    if (el.recall) el.recall.hidden = false;
-    hideBubble();
-    lsSet('hidden', true);
+    S.hidden = true; syncVisibility(); lsSet('hidden', true);
   }
-
   function show() {
-    S.hidden = false;
-    el.canvas.style.opacity = '1';
-    if (el.recall) el.recall.hidden = true;
-    lsSet('hidden', false);
+    S.hidden = false; syncVisibility(); lsSet('hidden', false);
     S.lastInput = performance.now();
+    if (S.reading) return;
     setClip('startle', { force: true });
-    S.pet.y = 80; S.pet.grounded = false; S.pet.vy = 0;
+    S.pet.y = S.reduced ? S.groundY : 80; S.pet.grounded = S.reduced; S.pet.vy = 0;
   }
 
-  /* -------------------------------------------------------- 摸灰灰区避让 */
+  // Ephemeral reading protection, independent from the user's persisted hide setting.
   function watchPetSection() {
-    var stage = document.getElementById('petStage') || document.getElementById('pet');
-    if (!stage || !('IntersectionObserver' in window)) return;
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        var vis = en.isIntersecting && en.intersectionRatio > 0.35;
-        if (vis && !S.fled) {
-          S.fled = true;
-          // 跑到最近的边然后躲起来
-          var left = S.pet.x < S.w / 2;
-          S.facing = left ? -1 : 1;
-          setClip('run', { force: true, mode: 'walk' });
-          S.walkTarget = left ? 20 : S.w - 20;
-          S.mode = 'walk';
-          setTimeout(function () {
-            if (!S.fled) return;
-            el.canvas.style.transition = 'opacity .5s ease';
-            el.canvas.style.opacity = '0';
-          }, 900);
-        } else if (!vis && S.fled) {
-          S.fled = false;
-          el.canvas.style.opacity = S.hidden ? '0' : '1';
-          S.pet.y = 120; S.pet.grounded = false; S.pet.vy = 0;
-          setClip('drop', { force: true });
-          S.mode = 'fall';
-        }
-      });
-    }, { threshold: [0, 0.35, 0.6] });
-    io.observe(stage);
+    var sections = Array.from(document.querySelectorAll('#timeline,#gallery,#videos,#diary,#guestbook,#pet'));
+    var modals = Array.from(document.querySelectorAll('#lightbox,#videoModal'));
+    function syncReading() {
+      var mid = S.h * 0.5;
+      var reading = modals.some(function(m) { return !m.hidden; }) ||
+        sections.some(function(s) { var r = s.getBoundingClientRect(); return r.top < mid && r.bottom > mid; });
+      if (S.reading === reading) return;
+      S.reading = reading;
+      syncVisibility();
+      if (!reading) S.lastInput = performance.now();
+    }
+    window.addEventListener('scroll', syncReading, {passive:true});
+    window.addEventListener('resize', syncReading);
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(syncReading);
+      modals.forEach(function(m) { mo.observe(m, {attributes:true,attributeFilter:['hidden','class']}); });
+    }
+    syncReading();
   }
 
   /* ---------------------------------------------------------------- 主循环 */
@@ -1029,7 +1056,7 @@
     var dt = S.lastFrame ? (ts - S.lastFrame) / 1000 : 0.016;
     S.lastFrame = ts;
     dt = Math.min(dt, 0.05);
-    update(dt);
+    if (!S.hidden && !S.reading && !S.reduced) update(dt);
     draw();
     requestAnimationFrame(frame);
   }
@@ -1105,6 +1132,7 @@
       .then(function (b) {
         if (!b) return;
         S.ready = true;
+        S.poseName = 'K1'; S.lastDrawn = b.poses.K1;
         placeStart();
         S.pet.grounded = true;
         S.pet.y = S.groundY;
@@ -1112,14 +1140,14 @@
         S.nextIdleAt = performance.now() + rand(2600, 6000);
         var a = audio();
         if (a && savedMuted != null && a.setMuted) a.setMuted(!!savedMuted);
-        if (savedHidden) { hide(); return; }   // 上次被收起来了：别再表演一遍落地
+        watchPetSection();
+        if (savedHidden) { hide(); requestAnimationFrame(frame); return; }
         // 落场
         S.pet.y = 60;
         S.pet.grounded = false;
         setClip('drop', { force: true });
         S.mode = 'fall';
         setTimeout(function () { say('hello', 2600); }, 1100);   // 落地后先自我介绍一下
-        watchPetSection();
         if (S.reduced) {
           // 降低动态：直接站在地面，只画一帧静态图
           S.mode = 'idle';
@@ -1130,6 +1158,7 @@
           S.poseName = 'K1';
           S.poseAlpha = 1;
           draw();
+          requestAnimationFrame(frame);
           return;
         }
         requestAnimationFrame(frame);
