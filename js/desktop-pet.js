@@ -1,6 +1,6 @@
 /* ==========================================================================
    灰灰桌宠 · desktop-pet.js
-   悬浮在整页上的小灰灰：可拖动、可甩、撞边回弹、落地压扁、会走会睡会撒娇。
+   悬浮在整页上的小灰灰：触屏沿地面走动，双击轻轻回应；桌面可拖拎。
    纯原生 JS / Canvas 2D，无依赖、无构建步骤。
    契约见 _work/pet-spec/contract.md
    ========================================================================== */
@@ -49,7 +49,12 @@
     poseAlpha: 1,
     pet: { x: 0, y: 0, vx: 0, vy: 0, rot: 0, imp: 0, impV: 0, grounded: true },
     facing: 1,
-    mode: 'idle',            // idle|walk|drag|fall|sleep|eat|hide|static
+    mode: 'idle',            // idle|walk|drag|ground-drag|fall|sleep|eat|hide|static
+    groundDrag: false,
+    dragOffsetX: 0,
+    dragRate: 0,
+    activePointer: null,
+    lastTouchTap: null,
     dragged: false,
     holding: false,
     holdStart: 0,
@@ -322,12 +327,18 @@
   }
 
   /* ---------------------------------------------------------------- 文案 */
+  var warnedLineBuckets = Object.create(null);
   function lineFor(bucket) {
     var L = window.DESKTOP_PET_LINES;
     if (!L || !L.buckets) return '';
     var arr = L.buckets[bucket];
-    if (!arr || !arr.length) arr = L.buckets.click;
-    return pick(arr) || '';
+    // An explicitly empty bucket is a deliberate silent response.
+    if (Array.isArray(arr)) return arr.length ? (pick(arr) || '') : '';
+    if (!warnedLineBuckets[bucket]) {
+      warnedLineBuckets[bucket] = true;
+      if (typeof console !== 'undefined' && console.warn) console.warn('Huihui desktop-pet: missing line bucket', bucket);
+    }
+    return Array.isArray(L.buckets.click) && L.buckets.click.length ? (pick(L.buckets.click) || '') : '';
   }
 
   function say(bucket, ms) {
@@ -435,8 +446,42 @@
   }
 
   /* ---------------------------------------------------------------- 物理 */
+  function groundPet() {
+    var p = S.pet;
+    p.y = S.groundY; p.grounded = true;
+    p.vx = 0; p.vy = 0; p.rot = 0; p.imp = 0; p.impV = 0;
+  }
+
+  function groundDragTarget() {
+    var pad = Math.max(40, petBox().w * 0.55);
+    return clamp(S.pointer.x + S.dragOffsetX, pad, Math.max(pad, S.w - pad));
+  }
+
+  // Touch gestures move along the floor. Limit speed and advance the real walking
+  // sequence by distance so feet don't race while the finger is stationary.
+  function stepGroundDrag(dt) {
+    var p = S.pet;
+    groundPet();
+    var gap = groundDragTarget() - p.x;
+    S.dragRate = 0;
+    if (Math.abs(gap) < 1.5) {
+      setClip('idle');
+      return;
+    }
+    S.facing = gap < 0 ? -1 : 1;
+    if (S.reduced) { p.x += gap; setClip('idle'); return; }
+    if (!setClip('walk')) return;
+    if (S.clipLoading) return;
+    var bk = bank();
+    var base = (bk && bk.manifest.walkSpeedSource || 50) * scaleFactor();
+    var moved = Math.min(Math.abs(gap), base * 3.2 * dt);
+    p.x += Math.sign(gap) * moved;
+    S.dragRate = moved / Math.max(0.001, base * dt);
+  }
+
   function step(dt) {
     var p = S.pet;
+    if (S.mode === 'ground-drag') { stepGroundDrag(dt); return; }
     if (S.mode === 'drag') {
       // 拖动时跟手（带一点滞后，像拎着后颈）
       var g = exactPose('dangle-tall') || poseOf(S.poseName);
@@ -595,7 +640,7 @@
         if (S.clipT > dur) { S.clipT = dur; S.clipDir = -1; }
         if (S.clipT < 0) { S.clipT = 0; S.clipDir = 1; }
       } else if (loop === 'loop') {
-        S.clipT = (S.clipT + dt * 1000) % Math.max(1, dur);
+        S.clipT = (S.clipT + dt * 1000 * (S.mode === 'ground-drag' && S.clipName === 'walk' ? S.dragRate : 1)) % Math.max(1, dur);
       } else {
         S.clipT += dt * 1000;
         if (S.clipT >= dur) {
@@ -771,6 +816,7 @@
   }
 
   function onPointerMove(e) {
+    if (S.pointer.down && S.activePointer != null && e.pointerId != null && e.pointerId !== S.activePointer) return;
     var px = e.clientX, py = e.clientY;
     S.pointer.vx = px - S.pointer.lastX;
     S.pointer.vy = py - S.pointer.lastY;
@@ -778,23 +824,36 @@
     if (S.pointer.moved < 9999) S.pointer.moved += Math.abs(S.pointer.vx) + Math.abs(S.pointer.vy);
     S.pointer.lastX = px; S.pointer.lastY = py;
     if (!S.pointer.down) {
-      S.pointer.seen = true;
+      S.pointer.seen = e.pointerType !== 'touch' && S.w >= 720;
       var over = hitTest(px, py);
       document.documentElement.classList.toggle('hhp-over', over);
       if (over) S.lastInput = performance.now();
       return;
     }
-    if (S.dragged) return;
+    if (S.dragged) {
+      if (S.groundDrag && S.reduced) stepGroundDrag(0);
+      return;
+    }
 
     // 按住不动 = 摸；移动超过阈值 = 拖
     if (S.holding && S.pointer.moved > DRAG_SLOP) {
       S.holding = false;
       S.dragged = true;
-      S.mode = 'drag';
-      setClip('drag', { force: true });
+      S.lastTouchTap = null;
+      S.pending = null;
+      S.walkTarget = null;
+      if (S.groundDrag) {
+        S.mode = 'ground-drag';
+        groundPet();
+        if (S.reduced) stepGroundDrag(0);
+        else setClip('walk', { force: true });
+      } else {
+        S.mode = 'drag';
+        setClip('drag', { force: true });
+        spawn('spark', 2);
+        say('drag', 2000);
+      }
       document.documentElement.classList.add('hhp-dragging');
-      spawn('spark', 2);
-      say('drag', 2000);
     }
     if (S.dragged) {
       S.pointer.x = px; S.pointer.y = py;
@@ -802,13 +861,22 @@
   }
 
   function onPointerDown(e) {
-    if (e.button != null && e.button !== 0) return;
+    if (S.pointer.down || e.isPrimary === false || (e.button != null && e.button !== 0)) return;
     if (!hitTest(e.clientX, e.clientY)) return;
     // 戳到猫身上，就别让底下的页面元素也收到这一下
     e.preventDefault();
     e.stopPropagation();
     var a = audio(); if (a && a.unlock) a.unlock();
     S.pointer.down = true;
+    S.activePointer = e.pointerId == null ? null : e.pointerId;
+    S.groundDrag = e.pointerType === 'touch' || S.w < 720 || S.reduced;
+    S.dragOffsetX = S.pet.x - e.clientX;
+    if (S.groundDrag) {
+      S.pointer.seen = false;
+      if (el.touchHit && e.pointerId != null && el.touchHit.setPointerCapture) {
+        try { el.touchHit.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+    }
     S.pointer.moved = 0;
     S.pointer.lastX = e.clientX; S.pointer.lastY = e.clientY;
     S.pointer.x = e.clientX; S.pointer.y = e.clientY;
@@ -816,20 +884,30 @@
     S.holdStart = performance.now();
     S.holdPetted = false;
     S.lastInput = performance.now();
-    if (S.mode === 'sleep') { wakeUp('touch'); S.holding = false; return; }
+    if (S.mode === 'sleep') { wakeUp('touch'); if (!S.groundDrag) S.holding = false; }
   }
 
   function onPointerUp(e) {
-    if (!S.pointer.down) return;
+    if (!S.pointer.down || (S.activePointer != null && e.pointerId != null && e.pointerId !== S.activePointer)) return;
     e.preventDefault();
     e.stopPropagation();
     S.pointer.down = false;
+    S.activePointer = null;
     var now = performance.now();
     var heldFor = now - S.holdStart;
 
     if (S.dragged) {
       S.dragged = false;
       document.documentElement.classList.remove('hhp-dragging');
+      if (S.groundDrag || e.type === 'pointercancel') {
+        groundPet();
+        S.mode = 'idle';
+        setClip('idle', { force: true });
+        S.lastInput = now;
+        S.nextIdleAt = now + rand(1400, 4200);
+        writePos();
+        return;
+      }
       S.mode = 'fall';
       var vx = clamp(S.pointer.vx * 26, -MAXV, MAXV);
       var vy = clamp(S.pointer.vy * 26, -MAXV, MAXV);
@@ -845,6 +923,7 @@
 
     if (S.holding) {
       S.holding = false;
+      if (e.type === 'pointercancel') { S.lastTouchTap = null; return; }
       if (heldFor > PET_HOLD_MS) {
         // 摸爽了
         S.mood.affection = clamp(S.mood.affection + 0.12, 0, 1);
@@ -854,6 +933,15 @@
         say('pet', 2400);
         S.lastInput = now;
       } else {
+        if (S.groundDrag) {
+          var tap = S.lastTouchTap;
+          if (tap && now - tap.t <= 350 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 30) {
+            S.lastTouchTap = null;
+            groundedGreeting();
+            return;
+          }
+          S.lastTouchTap = { t: now, x: e.clientX, y: e.clientY };
+        }
         onClick(e);
       }
     }
@@ -863,28 +951,35 @@
     S.lastInput = performance.now();
     S.mood.affection = clamp(S.mood.affection + 0.05, 0, 1);
     if (S.mode === 'sleep') { wakeUp('click'); return; }
+    if (S.reduced) { setClip('idle'); return; }
     setClip('wave', { force: true });
     spawn('spark', 3);
     sfx('meow', { soft: true });
     say(moodBucket() || 'click', 2600);
   }
 
+  function groundedGreeting() {
+    S.lastInput = performance.now();
+    S.pending = null;
+    S.walkTarget = null;
+    groundPet();
+    S.mode = 'idle';
+    setClip(S.reduced ? 'idle' : 'pet', { force: true });
+    sfx('purr', { loop: true, ms: 1100 });
+  }
+
   function onDblClick(e) {
     if (!hitTest(e.clientX, e.clientY)) return;
-    S.lastInput = performance.now();
-    if (S.mode === 'sleep') { wakeUp('click'); return; }
-    S.pet.vy = -980;
-    S.pet.vx = rand(-140, 140);
-    S.pet.grounded = false;
-    S.pet.imp = 0.14;
-    setClip('jump', { force: true });
-    sfx('happy', { soft: true });
-    S.lastInput = performance.now();
+    e.preventDefault(); e.stopPropagation();
+    // Native dblclick may follow the touch pair; do not restart its pet clip.
+    if (S.groundDrag) return;
+    groundedGreeting();
   }
 
   function onContextMenu(e) {
     if (!hitTest(e.clientX, e.clientY)) return;
     e.preventDefault();
+    if (S.pointer.down && S.groundDrag) return;
     S.lastInput = performance.now();
     openMenu(e.clientX, e.clientY);
   }
@@ -1009,13 +1104,15 @@
   function syncVisibility() {
     el.canvas.style.opacity = S.hidden || S.reading ? '0' : '1';
     if (el.recall) el.recall.hidden = !S.hidden || S.reading;
+    positionTouchHit();
     if (S.hidden || S.reading) {
       S.bubbleUntil = 0; hideBubble(); closeMenu();
       document.documentElement.classList.remove('hhp-over', 'hhp-dragging');
-      S.holding = false; S.pointer.down = false;
-      if (S.dragged || S.mode === 'drag') {
+      S.holding = false; S.pointer.down = false; S.activePointer = null;
+      S.lastTouchTap = null;
+      if (S.dragged || S.mode === 'drag' || S.mode === 'ground-drag') {
         S.dragged = false; S.mode = 'idle';
-        S.pet.grounded = true; S.pet.y = S.groundY;
+        groundPet();
         setClip('idle', { force: true });
       }
     }
@@ -1070,15 +1167,41 @@
     dt = Math.min(dt, 0.05);
     if (!S.hidden && !S.reading && !S.reduced) update(dt);
     draw();
+    positionTouchHit();
     requestAnimationFrame(frame);
   }
 
   /* ---------------------------------------------------------------- 启动 */
+  // The visual canvas is pointer-transparent. A tightly bounded touch surface
+  // declares touch-action before the gesture starts, so the browser won't turn
+  // a horizontal pet drag into native page scrolling / pointercancel.
+  function positionTouchHit() {
+    if (!el.touchHit) return;
+    var b = petBox();
+    var visible = S.w < 720 && S.ready && !S.hidden && !S.reading && b.p;
+    el.touchHit.style.display = visible ? 'block' : 'none';
+    if (!visible) return;
+    var left = S.pet.x - b.p.cx * b.w - b.w * 0.78 * 0.12;
+    var right = S.pet.x + (b.w - b.p.cx * b.w) * 1.04;
+    var top = S.pet.y - b.h * 0.92;
+    var headerBottom = el.header ? el.header.getBoundingClientRect().bottom : 0;
+    top = Math.max(top, headerBottom);
+    el.touchHit.style.left = Math.max(0, left) + 'px';
+    el.touchHit.style.top = top + 'px';
+    el.touchHit.style.width = Math.max(0, Math.min(S.w, right) - Math.max(0, left)) + 'px';
+    el.touchHit.style.height = Math.max(0, Math.min(S.h, S.pet.y + 8) - top) + 'px';
+  }
+
   function buildDOM() {
     el.canvas = makeCanvas();
     el.ctx = el.canvas.getContext('2d');
     el.header = document.querySelector('.site-header');
     el.navToggle = document.getElementById('navToggle');
+    el.touchHit = document.createElement('div');
+    el.touchHit.id = 'hhp-touch-hit';
+    el.touchHit.setAttribute('aria-hidden', 'true');
+    el.touchHit.style.cssText = 'display:none;position:fixed;touch-action:none;user-select:none;-webkit-user-select:none;z-index:' + Z_PET;
+    document.body.appendChild(el.touchHit);
 
     el.bubble = document.createElement('div');
     el.bubble.id = 'hhp-bubble';

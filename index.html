@@ -318,15 +318,17 @@
            aria-describedby="petStageDesc"
            aria-label="交互式摸猫区域：触屏先按开始摸摸，鼠标可直接按住拖动；按空格摸背，按 T 轻逗尾巴">
         <div class="pet-cloth" aria-hidden="true"></div>
-        <!-- 无 JS 降级：脚本没跑起来时画布是空的，用整猫照片顶上；有 JS 时由 CSS 隐藏 -->
-        <img class="pet-fallback" src="assets/illustrations/huihui-cat.webp" loading="lazy" width="1141" height="845"
-             alt="灰灰趴着抬头看镜头的照片" decoding="async">
+        <!-- 仅临近互动区时由 pet-loader 加载；无 JS 时直接显示生成的底图。 -->
+        <img id="petIdleImage" class="pet-fallback" data-src="assets/illustrations/pet-r3-idle.webp" width="1536" height="1024"
+             alt="根据灰灰形象生成的写实插画：灰灰趴在柔软的垫子上" decoding="async">
+        <noscript><img class="pet-fallback" src="assets/illustrations/pet-r3-idle.webp" loading="lazy" width="1536" height="1024"
+             alt="根据灰灰形象生成的写实插画：灰灰趴在柔软的垫子上" decoding="async"></noscript>
         <canvas id="petCanvas" role="img"
                 aria-label="灰灰放松地趴着，轻轻抚摸时会有柔和的光圈与呼噜反馈"
                 aria-describedby="petStageDesc"></canvas>
         <div class="pet-hint" id="petHint" aria-hidden="true">
           <span class="pet-hint-pointer">🐾 顺着背轻轻撸</span>
-          <span class="pet-hint-touch">先点开始摸摸，再轻轻滑动</span>
+          <span class="pet-hint-touch">点开始摸摸，再滑动</span>
         </div>
         <div class="pet-pawprint" id="petPaw" aria-hidden="true">🐾</div>
       </div>

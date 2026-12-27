@@ -2888,3 +2888,12 @@ html:not(.js) .pet-stage { cursor: default; }
 html:not(.js) .pet-room { grid-template-columns:1fr; }
 html:not(.js) .pet-console { display:none; }
 @media(prefers-reduced-motion:reduce) { .pet-room .pet-cloth { background:#f5ecdc; } }
+
+
+/* R3: full, generated 3:2 photographic frame; no procedural fur backdrop. */
+.pet-room .pet-stage { aspect-ratio:3/2; max-height:none; background:#eee4d5; }
+.pet-room .pet-cloth { display:none; }
+.pet-stage:not([data-ready="true"]) .pet-fallback,
+html:not(.js) .pet-room .pet-fallback { padding:0; object-fit:contain; }
+.pet-room .pet-fallback:not([src]) { display:none; }
+.pet-stage[data-touch-active="true"] { touch-action:none; }
