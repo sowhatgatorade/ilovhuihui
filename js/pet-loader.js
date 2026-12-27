@@ -51,7 +51,7 @@
       }
     });
     image.src = image.dataset.src;
-    const loads = ['pet-audio.js','pet.js','pet-hand.js'].map(file => new Promise(resolve => {
+    const loads = ['pet-audio.js','pet.js?v=r10-9e2fef46'].map(file => new Promise(resolve => {
       const script = document.createElement('script');
       script.async = false;
       script.src = 'js/' + file;

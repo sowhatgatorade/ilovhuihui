@@ -1,11 +1,11 @@
-/* R7: original photo frames + soft local 2D fur displacement + edge-anchored forearm. */
+/* R10: original photo frames + soft local 2D fur displacement; no hand overlay. */
 (() => {
   'use strict';
   const stage = document.getElementById('petStage');
   const canvas = document.getElementById('petCanvas');
   const base = document.getElementById('petIdleImage');
   if (!stage || !canvas || !base) return;
-  canvas.setAttribute('aria-label','灰灰放松地趴着，轻轻抚摸时会有手掌、毛发和呼噜反馈');
+  canvas.setAttribute('aria-label','灰灰放松地趴着，轻轻抚摸时会有毛发和呼噜反馈');
   const ctx = canvas.getContext('2d');
   if (!ctx) { stage.dataset.failed = 'true'; return; }
   const hint = document.getElementById('petHint');
@@ -27,11 +27,10 @@
   let purr = 0, blinkUntil = 0, tailUntil = 0, nextBlink = 0, lastTick = 0;
   let shown = 'idle', wanted = 'idle', blendStart = 0, lastMix = -1;
   let lastMeter = -1, lastMood = '', dirty = true;
-  let handPoint = null, handOpacity = 0, furDX = 0, furDY = 0, furEnergy = 0;
+  let contactPoint = null, contactOpacity = 0, furDX = 0, furDY = 0, furEnergy = 0;
   let autoLast = null, autoStart = 0;
   const patch = document.createElement('canvas');
   const patchCtx = patch.getContext('2d');
-  const hand = () => window.HuiHuiHand;
   // Cat facial landmarks are deliberately excluded from the deformation and
   // contact mask. Head contact is the crown/left temple, not eyes or muzzle.
   function safeFur(p) {
@@ -128,8 +127,7 @@
     lastStroke = time(); lastContact = lastStroke; furEnergy=0;
     stage.dataset.pressed = 'true'; stage.style.cursor='default'; hint.classList.add('is-hidden');
     audioKick();
-    if (hand()) hand().preload();
-    handPoint={...p}; handOpacity=1;
+    contactPoint={...p}; contactOpacity=1;
     if (kind==='tail') engage(kind,0,lastStroke);
     dirty = true;
     // Mouse tracks at window capture phase; explicit element capture is not
@@ -146,8 +144,8 @@
       endPointer(e); return;
     }
     const prev = lastPoint; point = kind?p:null; lastPoint = kind?p:null; dirty = true;
-    stage.style.cursor = kind && hand() && hand().ready ? 'none' : 'default';
-    if (!prev && kind) { handPoint={...p}; handOpacity=0; furEnergy=0; }
+    stage.style.cursor = 'default';
+    if (!prev && kind) { contactPoint={...p}; contactOpacity=0; furEnergy=0; }
 
     if (!kind || !prev || !region(prev)) return;
     const d = Math.hypot((p.x-prev.x)*1.5, p.y-prev.y);
@@ -186,7 +184,7 @@
   function startAuto(kind) {
     if (!ready) return;
     endPointer(); auto=kind; autoStart=time(); autoUntil=autoStart+ (kind==='tail'?1100:3200);
-    autoLast=null; if (hand()) hand().preload();
+    autoLast=null;
     resting=false; setTool(kind); hint.classList.add('is-hidden'); audioKick();
     if (kind==='tail') engage(kind,0,time());
   }
@@ -234,12 +232,12 @@
       ctx.globalAlpha=1;
       if (mix===1) shown=wanted;
     }
-    if (handPoint && handOpacity>.01) {
+    if (contactPoint && contactOpacity>.01) {
       // Soft radial patch from the already-composited photo. No WebGL, mesh,
       // hard-edged rectangle or global warping. Only interior back fur.
-      if (!reduce && patchCtx && safeFur(handPoint) && furEnergy>.02) {
+      if (!reduce && patchCtx && safeFur(contactPoint) && furEnergy>.02) {
         const r=Math.max(5,Math.round(v.w*.038)), size=r*2;
-        const x=Math.round(v.x+handPoint.x*v.w), y=Math.round(v.y+handPoint.y*v.h);
+        const x=Math.round(v.x+contactPoint.x*v.w), y=Math.round(v.y+contactPoint.y*v.h);
         if (x-r>=0 && y-r>=0 && x+r<canvas.width && y+r<canvas.height) {
           patch.width=patch.height=size;
           const shift=Math.min(v.w*.006,5*(window.devicePixelRatio||1))*furEnergy;
@@ -251,7 +249,6 @@
           ctx.drawImage(patch,x-r,y-r);
         }
       }
-      if (hand()) hand().draw(ctx,v,handPoint,handOpacity);
     }
     stage.dataset.pose=target;
   }
@@ -282,20 +279,19 @@
         }
       } else if (auto) { auto=null; point=null; autoLast=null; setTool(null); }
       if (point && region(point)) {
-        if (!handPoint) handPoint={...point};
+        if (!contactPoint) contactPoint={...point};
         const k=reduce?1:1-Math.exp(-dt*34);
-        const candidate={x:handPoint.x+(point.x-handPoint.x)*k,y:handPoint.y+(point.y-handPoint.y)*k};
-        const jump=Math.hypot(point.x-handPoint.x,point.y-handPoint.y)>.16;
+        const candidate={x:contactPoint.x+(point.x-contactPoint.x)*k,y:contactPoint.y+(point.y-contactPoint.y)*k};
+        const jump=Math.hypot(point.x-contactPoint.x,point.y-contactPoint.y)>.16;
         // Never interpolate across an excluded region or a discontinuous jump.
-        const pathSafe=[.25,.5,.75,1].every(t=>region({x:handPoint.x+(point.x-handPoint.x)*t,y:handPoint.y+(point.y-handPoint.y)*t}));
-        if (jump || !region(handPoint) || !region(candidate) || !pathSafe) {
-          handPoint={...point}; handOpacity=0; furEnergy=0;
-        } else handPoint=candidate;
-        handOpacity=reduce?1:Math.min(1,handOpacity+dt*14); dirty=true;
-        if (activePointer!=null) stage.style.cursor=hand()&&hand().ready?'none':'default';
-      } else if (handOpacity>0) {
-        handOpacity=reduce?0:Math.max(0,handOpacity-dt*8); dirty=true;
-        if (!handOpacity) handPoint=null;
+        const pathSafe=[.25,.5,.75,1].every(t=>region({x:contactPoint.x+(point.x-contactPoint.x)*t,y:contactPoint.y+(point.y-contactPoint.y)*t}));
+        if (jump || !region(contactPoint) || !region(candidate) || !pathSafe) {
+          contactPoint={...point}; contactOpacity=0; furEnergy=0;
+        } else contactPoint=candidate;
+        contactOpacity=reduce?1:Math.min(1,contactOpacity+dt*14); dirty=true;
+      } else if (contactOpacity>0) {
+        contactOpacity=reduce?0:Math.max(0,contactOpacity-dt*8); dirty=true;
+        if (!contactOpacity) contactPoint=null;
       }
       furEnergy*=Math.exp(-dt*8);
       if (resting) {
