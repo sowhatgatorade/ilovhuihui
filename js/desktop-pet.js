@@ -894,6 +894,7 @@
     S.pointer.down = false;
     S.activePointer = null;
     var now = performance.now();
+    if (e.type !== "pointercancel") S.readingGraceUntil = now + 1200;
     var heldFor = now - S.holdStart;
 
     if (S.dragged) {
@@ -1134,6 +1135,20 @@
     var sections = Array.from(document.querySelectorAll('#timeline,#gallery,#videos,#diary,#guestbook,#pet'));
     var modals = Array.from(document.querySelectorAll('#lightbox,#videoModal'));
     var navToggle = el.navToggle;
+    // Profile/bonus reading zones and actual visible obstacles; never persist automatic hiding.
+    var extraSections = Array.from(document.querySelectorAll("#profile,#eggs"));
+    var obstacles = Array.from(document.querySelectorAll(".hero-copy,.hero-photo,.hero-actions .btn,.hero-age,.hero-art-hint,.hero-cat,.marquee-group,#profile .section-head,.profile-card,#eggs .eggs-head,.egg-btn,.egg-humans,#fishBtn"));
+    function petOverContent() {
+      if (!S.ready || S.pointer.down || S.dragged || performance.now() < (S.readingGraceUntil || 0)) return false;
+      var b = petBox(); if (!b.p) return false;
+      var cx = S.facing < 0 ? 1-b.p.cx : b.p.cx;
+      var box = {left:S.pet.x-cx*b.w-3,right:S.pet.x+(1-cx)*b.w+3,top:S.pet.y-b.p.feet*b.s-3,bottom:S.pet.y+b.h-b.p.feet*b.s+4};
+      S.readingObstacle = ''; return obstacles.some(function(node) {
+        var r=node.getBoundingClientRect();
+        var overlaps = r.width>0 && r.height>0 && r.right>0 && r.left<S.w && r.bottom>0 && r.top<S.h &&
+          r.left<box.right && r.right>box.left && r.top<box.bottom && r.bottom>box.top; if (overlaps) S.readingObstacle=node.id||node.className; return overlaps;
+      });
+    }
     function syncReading() {
       var mid = S.h * 0.5;
       var navOpen = navToggle && navToggle.getAttribute('aria-expanded') === 'true';
@@ -1144,19 +1159,20 @@
           // On narrow screens the resting cat is near the bottom. Yield before
           // a protected section enters that area, including its touch controls.
           return S.w < 720 && r.top < S.h - 12 && r.bottom > S.h - Math.max(170, petBox().h + 60);
-        });
+        }) || extraSections.some(function(s) { var r=s.getBoundingClientRect(); return r.top<mid && r.bottom>mid; }) || petOverContent();
       if (S.reading === reading) return;
       S.reading = reading;
       syncVisibility();
       if (!reading) S.lastInput = performance.now();
     }
-    window.addEventListener('scroll', syncReading, {passive:true});
+    window.addEventListener('scroll', function(){ S.readingGraceUntil = 0; syncReading(); }, {passive:true});
     window.addEventListener('resize', syncReading);
     if (window.MutationObserver) {
       var mo = new MutationObserver(syncReading);
       modals.forEach(function(m) { mo.observe(m, {attributes:true,attributeFilter:['hidden','class']}); });
       if (navToggle) mo.observe(navToggle, {attributes:true,attributeFilter:['aria-expanded']});
     }
+    S.checkReading = syncReading;
     syncReading();
   }
 
@@ -1165,6 +1181,7 @@
     var dt = S.lastFrame ? (ts - S.lastFrame) / 1000 : 0.016;
     S.lastFrame = ts;
     dt = Math.min(dt, 0.05);
+    if (S.checkReading && ts >= (S.nextReadingCheck || 0)) { S.nextReadingCheck = ts + 120; S.checkReading(); }
     if (!S.hidden && !S.reading && !S.reduced) update(dt);
     draw();
     positionTouchHit();
