@@ -51,6 +51,64 @@ const row2guest = (r) => ({
   stamp: r.stamp, date: r.date_label, createdAt: Number(r.created_at_ms),
 });
 
+// makers-pg SDK 0.0.1 的 request() 把 Data API 返回的 JSON 对象统一包装成 [object]
+// （数组原样、null 变 []），所以 RPC 的 data 永远是数组。严格解包：
+// 数组恰好一个普通对象才接受，空/多项/null/非对象一律拒绝（503），不猜形状。
+const isPlainObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+function unwrapRpc(data) {
+  if (!Array.isArray(data) || data.length !== 1 || !isPlainObject(data[0])) return null;
+  return data[0];
+}
+const isNonNegInt = (v) => Number.isInteger(v) && v >= 0;
+function validListResult(v) {
+  return isPlainObject(v) && isNonNegInt(v.total) && Array.isArray(v.guests)
+    && v.guests.every(isPlainObject);
+}
+function validAddResult(v) {
+  if (!isPlainObject(v)) return false;
+  if (v.conflict !== undefined && typeof v.conflict !== "boolean") return false;
+  if (v.conflict === true) return true;
+  return typeof v.created === "boolean" && isNonNegInt(v.total) && isPlainObject(v.guest);
+}
+function validGuestRow(r) {
+  return isPlainObject(r)
+    && (typeof r.seq === "number" || typeof r.seq === "string")
+    && typeof r.name === "string" && typeof r.message === "string"
+    && typeof r.stamp === "string" && typeof r.date_label === "string"
+    && (typeof r.created_at_ms === "number" || typeof r.created_at_ms === "string");
+}
+
+// 服务端日志只记阶段、error.code 与 data 的类型/键名，不记留言内容、密钥或签名链接
+function logStorageError(stage, error, data) {
+  let keys = null;
+  if (Array.isArray(data)) keys = data.length === 1 && isPlainObject(data[0]) ? Object.keys(data[0]) : null;
+  else if (isPlainObject(data)) keys = Object.keys(data);
+  console.error(JSON.stringify({
+    stage,
+    code: error && typeof error === "object" ? (error.code ?? null) : null,
+    dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
+    keys,
+  }));
+}
+const storageError = (stage, error, data) => {
+  logStorageError(stage, error, data);
+  return json(503, { ok: false, error: "storage unavailable" });
+};
+
+// Origin 精确白名单：不盲信 Host/X-Forwarded-Host（边缘函数 request.url 是内部 origin，
+// 与公开域名不一致，按它校验会误杀浏览器请求）。env GUESTBOOK_ALLOWED_ORIGINS
+// 逗号分隔可覆盖默认名单（Preview 环境单独配）。
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://ilovhuihui.ccwu.cc",
+  "https://huihui-mac6g0sh.edgeone.run",
+];
+function allowedOrigins(env) {
+  const raw = typeof env?.GUESTBOOK_ALLOWED_ORIGINS === "string"
+    ? env.GUESTBOOK_ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
+    : [];
+  return raw.length ? raw : DEFAULT_ALLOWED_ORIGINS;
+}
+
 async function readBodyLimited(request, maxBytes) {
   // 流式读并在超限时立即停，不先无界读完再测长度
   if (!request.body) return "";
@@ -88,15 +146,16 @@ async function handle({ request, env, clientIp }) {
   if (request.method === "GET") {
     const limit = Math.min(500, Math.max(1, Number(new URL(request.url).searchParams.get("limit") || 500) || 500));
     const { data, error } = await db.rpc("list_guests", { p_limit: limit });
-    if (error || !data || !Array.isArray(data.guests) || typeof data.total !== "number")
-      return json(503, { ok: false, error: "storage unavailable" });
-    return json(200, { ok: true, total: data.total, guests: data.guests });
+    const list = error ? null : unwrapRpc(data);
+    if (error || !validListResult(list)) return storageError("list_guests", error, data);
+    return json(200, { ok: true, total: list.total, guests: list.guests });
   }
 
   if (request.method === "POST") {
-    // 同源 + JSON 约束：挡跨站简单请求（无预检的 form/text/plain 伪造）
+    // Origin 精确白名单 + JSON 约束：挡跨站简单请求（无预检的 form/text/plain 伪造）。
+    // 无 Origin 的非浏览器请求维持原行为；Origin 为 "null" 不在白名单内，同样拒绝。
     const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin)
+    if (origin && !allowedOrigins(env).includes(origin))
       return json(403, { ok: false, error: "cross-origin not allowed" });
     if (request.headers.get("sec-fetch-site") === "cross-site")
       return json(403, { ok: false, error: "cross-origin not allowed" });
@@ -112,18 +171,23 @@ async function handle({ request, env, clientIp }) {
     const v = validate(body);
     if (v.error) return json(400, { ok: false, error: v.error });
     if (v.requestId) {
-      const { data: old, error } = await db
+      // 不用 maybeSingle：直接按 SDK 实际形状取数组（limit 2 以便发现多行异常），
+      // 零行是正常新留言，多行/形状异常/字段异常一律 503，不猜。
+      const { data: rows, error } = await db
         .from("guests")
         .select("seq,name,message,stamp,date_label,created_at_ms")
         .eq("request_id", v.requestId)
-        .maybeSingle();
-      if (error) return json(503, { ok: false, error: "storage unavailable" });
+        .limit(2);
+      if (error || !Array.isArray(rows) || rows.length > 1
+        || (rows.length === 1 && !validGuestRow(rows[0])))
+        return storageError("lookup_request_id", error, rows);
+      const old = rows[0] ?? null;
       if (old) {
         if (old.name !== v.name || old.message !== v.message || old.stamp !== v.stamp)
           return json(409, { ok: false, error: "requestId conflict" });
-        const { data: list, error: e2 } = await db.rpc("list_guests", { p_limit: 1 });
-        if (e2 || !list || typeof list.total !== "number")
-          return json(503, { ok: false, error: "storage unavailable" });
+        const { data, error: e2 } = await db.rpc("list_guests", { p_limit: 1 });
+        const list = e2 ? null : unwrapRpc(data);
+        if (e2 || !validListResult(list)) return storageError("list_guests_dup", e2, data);
         return json(200, { ok: true, guest: row2guest(old), total: list.total });
       }
     }
@@ -144,10 +208,10 @@ async function handle({ request, env, clientIp }) {
       p_name: v.name, p_message: v.message, p_stamp: v.stamp,
       p_date_label: v.date, p_created_at_ms: v.createdAt, p_request_id: v.requestId,
     });
-    if (error || !data || (data.conflict !== true && (!data.guest || typeof data.total !== "number")))
-      return json(503, { ok: false, error: "storage unavailable" });
-    if (data.conflict) return json(409, { ok: false, error: "requestId conflict" });
-    return json(data.created ? 201 : 200, { ok: true, guest: data.guest, total: data.total });
+    const result = error ? null : unwrapRpc(data);
+    if (error || !validAddResult(result)) return storageError("add_guest", error, data);
+    if (result.conflict === true) return json(409, { ok: false, error: "requestId conflict" });
+    return json(result.created ? 201 : 200, { ok: true, guest: result.guest, total: result.total });
   }
 
   return json(404, { ok: false, error: "not found" });
