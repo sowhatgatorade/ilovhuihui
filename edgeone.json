@@ -1,0 +1,7 @@
+{
+  "integrations": {
+    "postgres": {
+      "migrations": "db/migrations"
+    }
+  }
+}
