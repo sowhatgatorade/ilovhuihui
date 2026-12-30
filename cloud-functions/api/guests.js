@@ -131,6 +131,12 @@ function allowedOrigins(env) {
     : [];
   return raw.length ? raw : DEFAULT_ALLOWED_ORIGINS;
 }
+// 仅诊断分支临时放行：Preview 部署子域名每次部署都变（huihui-<部署id>.edgeone.run），
+// 写死进白名单没用。定位完删 diag/guestbook-stage-log 分支，此正则随分支消失，不进 main。
+const DIAG_PREVIEW_ORIGIN = /^https:\/\/huihui-[a-z0-9]+\.edgeone\.run$/;
+function originAllowed(env, origin) {
+  return allowedOrigins(env).includes(origin) || DIAG_PREVIEW_ORIGIN.test(origin);
+}
 
 async function readBodyLimited(request, maxBytes) {
   // 流式读并在超限时立即停，不先无界读完再测长度
@@ -182,7 +188,7 @@ async function handle({ request, env, clientIp }) {
     // Origin 精确白名单 + JSON 约束：挡跨站简单请求（无预检的 form/text/plain 伪造）。
     // 无 Origin 的非浏览器请求维持原行为；Origin 为 "null" 不在白名单内，同样拒绝。
     const origin = request.headers.get("origin");
-    if (origin && !allowedOrigins(env).includes(origin))
+    if (origin && !originAllowed(env, origin))
       return json(403, { ok: false, error: "cross-origin not allowed" });
     if (request.headers.get("sec-fetch-site") === "cross-site")
       return json(403, { ok: false, error: "cross-origin not allowed" });
