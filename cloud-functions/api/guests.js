@@ -139,20 +139,42 @@ function originAllowed(env, origin) {
 }
 
 async function readBodyLimited(request, maxBytes) {
-  // 流式读并在超限时立即停，不先无界读完再测长度
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks = []; let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > maxBytes) { await reader.cancel(); return null; }
-    chunks.push(value);
+  // 2026-12-30 Preview 实测：EdgeOne Node 运行时的 request.body 不是 Web Stream，
+  // 没有 getReader，旧代码在此抛 TypeError 被兜底 catch 吞成 503，请求没走到 add_guest。
+  // 所以先判形状再读：真流式才走 getReader，其余按 arrayBuffer/text/已缓冲值兼容。
+  const body = request.body;
+  if (typeof body === "string")
+    return new TextEncoder().encode(body).length > maxBytes ? null : body;
+  if (body instanceof Uint8Array) // Buffer 也是 Uint8Array 子类，一并覆盖
+    return body.byteLength > maxBytes ? null : new TextDecoder().decode(body);
+  if (body instanceof ArrayBuffer)
+    return body.byteLength > maxBytes ? null : new TextDecoder().decode(body);
+  if (body && typeof body.getReader === "function") {
+    // 流式读并在超限时立即停，不先无界读完再测长度
+    const reader = body.getReader();
+    const chunks = []; let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      size += chunk.length;
+      if (size > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(chunk);
+    }
+    const buf = new Uint8Array(size); let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    return new TextDecoder().decode(buf);
   }
-  const buf = new Uint8Array(size); let off = 0;
-  for (const c of chunks) { buf.set(c, off); off += c.length; }
-  return new TextDecoder().decode(buf);
+  if (typeof request.arrayBuffer === "function") {
+    const buf = await request.arrayBuffer();
+    return buf.byteLength > maxBytes ? null : new TextDecoder().decode(buf);
+  }
+  if (typeof request.text === "function") {
+    const text = await request.text();
+    return new TextEncoder().encode(text).length > maxBytes ? null : text;
+  }
+  if (!body) return "";
+  return "";
 }
 
 export async function onRequest(context) {
