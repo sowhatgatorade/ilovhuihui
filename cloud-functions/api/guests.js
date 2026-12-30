@@ -78,37 +78,70 @@ function validGuestRow(r) {
     && (typeof r.created_at_ms === "number" || typeof r.created_at_ms === "string");
 }
 
-// 服务端日志只记阶段、error 的 name/code 与脱敏截断 message、data 的类型/键名，
-// 不记留言内容、密钥或签名链接。用 console.log：2026-12-30 实测 console.error
-// 不进 EdgeOne 日志分析，503 当时因此查不到 stage/code。
-function sanitizeError(error) {
-  const raw = error && typeof error === "object" ? String(error.message ?? "") : String(error ?? "");
-  return {
-    name: error && typeof error === "object" ? String(error.name ?? "Error") : typeof error,
-    code: error && typeof error === "object" ? (error.code ?? null) : null,
-    message: raw
-      .replace(/https?:\/\/\S+/g, "[url]")
-      .replace(/[A-Za-z0-9_\-]{24,}/g, "[redacted]")
-      .slice(0, 200),
-  };
+// 服务端日志只记固定 stage、白名单 error code/类型与 data 类型/已知键名；
+// 不记 error message、原始 name/code、未知键名、留言内容或密钥，未知一律归 OTHER。
+// 用 console.log：2026-12-30 实测 console.error 不进 EdgeOne 日志分析，
+// 503 当时因此查不到 stage/code。
+const KNOWN_STAGES = new Set([
+  "list_guests", "lookup_request_id", "list_guests_dup", "add_guest",
+  "client_error", "uncaught",
+]);
+const KNOWN_ERROR_CODES = new Set([
+  // PostgreSQL SQLSTATE（连接/约束/权限/对象不存在等常见类）
+  "08001", "08003", "08004", "08006", "22P02", "23502", "23503", "23505",
+  "23514", "42501", "42883", "42P01", "53300", "57014", "57P03", "XX000",
+  // HTTP 状态码（Data API 以数字/字符串 code 返回时）
+  "400", "401", "403", "404", "405", "409", "413", "429",
+  "500", "502", "503", "504",
+  // Node 网络错误
+  "ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN", "EPIPE",
+  "UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT", "UND_ERR_SOCKET",
+]);
+const KNOWN_ERROR_TYPES = new Set([
+  "Error", "TypeError", "RangeError", "ReferenceError", "SyntaxError",
+  "URIError", "EvalError", "AggregateError", "AbortError", "TimeoutError",
+  "DOMException",
+]);
+const KNOWN_DATA_KEYS = new Set(["total", "guests", "created", "conflict", "guest"]);
+const safeStage = (stage) => (KNOWN_STAGES.has(stage) ? stage : "OTHER");
+function safeCode(error) {
+  if (!error || typeof error !== "object") return null;
+  const code = error.code;
+  if (code == null || code === "") return null;
+  const text = String(code);
+  return KNOWN_ERROR_CODES.has(text) ? text : "OTHER";
+}
+function safeErrType(error) {
+  if (!error || typeof error !== "object")
+    return error == null ? "null" : typeof error;
+  const name = error.name;
+  if (name == null || name === "") return "object";
+  return KNOWN_ERROR_TYPES.has(name) ? name : "OTHER";
+}
+function safeKeys(data) {
+  let obj = null;
+  if (Array.isArray(data))
+    obj = data.length === 1 && isPlainObject(data[0]) ? data[0] : null;
+  else if (isPlainObject(data)) obj = data;
+  return obj ? Object.keys(obj).filter((k) => KNOWN_DATA_KEYS.has(k)) : null;
 }
 function logStorageError(stage, error, data) {
-  let keys = null;
-  if (Array.isArray(data)) keys = data.length === 1 && isPlainObject(data[0]) ? Object.keys(data[0]) : null;
-  else if (isPlainObject(data)) keys = Object.keys(data);
-  console.log(JSON.stringify({
-    stage,
-    code: error && typeof error === "object" ? (error.code ?? null) : null,
-    errName: error && typeof error === "object" ? String(error.name ?? "Error") : null,
-    errMessage: sanitizeError(error).message,
-    dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
-    keys,
-  }));
+  try {
+    console.log(JSON.stringify({
+      stage: safeStage(stage),
+      code: safeCode(error),
+      errType: safeErrType(error),
+      dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
+      keys: safeKeys(data),
+    }));
+  } catch {}
 }
 function logCatch(stage, error) {
-  const e = sanitizeError(error);
   try {
-    console.log(JSON.stringify({ stage, code: e.code, errName: e.name, errMessage: e.message }));
+    console.log(JSON.stringify({
+      stage: safeStage(stage), code: safeCode(error), errType: safeErrType(error),
+    }));
   } catch {}
 }
 const storageError = (stage, error, data) => {
@@ -164,6 +197,24 @@ async function readBodyLimited(request, maxBytes) {
   if (typeof request.text === "function") {
     const text = await request.text();
     return new TextEncoder().encode(text).length > maxBytes ? null : text;
+  }
+  if (body && typeof body[Symbol.asyncIterator] === "function") {
+    // Node Readable 等无 getReader/text/arrayBuffer 的可迭代流：放在所有既有
+    // 兼容路径之后，只补这一形状，不改变其他场景的读取顺序。同样按字节限长，
+    // 超限即停（for-await 提前 return 会关闭迭代器）。
+    const chunks = []; let size = 0;
+    for await (const value of body) {
+      const chunk = typeof value === "string" ? new TextEncoder().encode(value)
+        : value instanceof ArrayBuffer ? new Uint8Array(value)
+        : value instanceof Uint8Array ? value : null; // Buffer 亦在此列
+      if (!chunk) return "";
+      size += chunk.byteLength;
+      if (size > maxBytes) return null;
+      chunks.push(chunk);
+    }
+    const buf = new Uint8Array(size); let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+    return new TextDecoder().decode(buf);
   }
   if (!body) return "";
   return "";
