@@ -904,7 +904,10 @@
           body: JSON.stringify(payload)
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.ok) throw new Error(data && data.error ? data.error : `HTTP ${res.status}`);
+        if (!res.ok || !data.ok) throw new Error(
+          (data && data.error ? data.error : `HTTP ${res.status}`) +
+          (data && data.stage ? ` [stage=${data.stage} code=${data.code ?? ''}]` : '')
+        );
 
         savedGuests = [normalizeGuest(data.guest)].concat(savedGuests);
         guestSource = 'server';
@@ -924,7 +927,7 @@
         guestSource = 'local';
         saveLocalGuests(savedGuests);
         setGuestNote();
-        showToast('服务器没接上，先存在你这台设备里了。');
+        showToast('服务器没接上，先存在你这台设备里了。' + (reason.includes('[stage=') ? ' ' + reason.slice(reason.indexOf('[stage=')) : ''));
       } finally {
         if (btn) btn.disabled = false;
         renderGuests();

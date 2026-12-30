@@ -78,21 +78,44 @@ function validGuestRow(r) {
     && (typeof r.created_at_ms === "number" || typeof r.created_at_ms === "string");
 }
 
-// 服务端日志只记阶段、error.code 与 data 的类型/键名，不记留言内容、密钥或签名链接
+// 诊断分支 diag/guestbook-stage-log（2026-12-30）：粗阶段日志定位 POST 503。
+// 只记阶段、error 的 name/code 与脱敏截断 message、data 类型/键名；
+// 不记留言内容、密钥或签名链接。定位完此分支不合并 main。
+const DIAG = "diag20261230";
+function diag(stage, extra) {
+  try { console.log(`${DIAG} ${JSON.stringify({ stage, ...(extra || {}) })}`); } catch {}
+}
+function sanitizeError(error) {
+  const raw = error && typeof error === "object" ? String(error.message ?? "") : String(error ?? "");
+  return {
+    name: error && typeof error === "object" ? String(error.name ?? "Error") : typeof error,
+    code: error && typeof error === "object" ? (error.code ?? null) : null,
+    message: raw
+      .replace(/https?:\/\/\S+/g, "[url]")
+      .replace(/[A-Za-z0-9_\-]{24,}/g, "[redacted]")
+      .slice(0, 200),
+  };
+}
 function logStorageError(stage, error, data) {
   let keys = null;
   if (Array.isArray(data)) keys = data.length === 1 && isPlainObject(data[0]) ? Object.keys(data[0]) : null;
   else if (isPlainObject(data)) keys = Object.keys(data);
-  console.error(JSON.stringify({
-    stage,
+  diag(stage, {
     code: error && typeof error === "object" ? (error.code ?? null) : null,
+    errName: error && typeof error === "object" ? String(error.name ?? "Error") : null,
+    errMessage: sanitizeError(error).message,
     dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
     keys,
-  }));
+  });
 }
 const storageError = (stage, error, data) => {
   logStorageError(stage, error, data);
-  return json(503, { ok: false, error: "storage unavailable" });
+  return json(503, {
+    ok: false,
+    error: "storage unavailable",
+    stage,
+    code: error && typeof error === "object" ? (error.code ?? null) : null,
+  });
 };
 
 // Origin 精确白名单：不盲信 Host/X-Forwarded-Host（边缘函数 request.url 是内部 origin，
@@ -130,18 +153,22 @@ export async function onRequest(context) {
   const { request, env } = context;
   try {
     return await handle(context);
-  } catch {
-    return json(503, { ok: false, error: "storage unavailable" });
+  } catch (e) {
+    diag("uncaught", sanitizeError(e));
+    return json(503, { ok: false, error: "storage unavailable", stage: "uncaught", code: sanitizeError(e).code });
   }
 }
 
 async function handle({ request, env, clientIp }) {
+  diag("enter", { method: request.method });
   let db;
   try {
     db = createClient(env.MY_PG_URL, env.MY_PG_SECRET_KEY);
-  } catch {
-    return json(503, { ok: false, error: "storage unavailable" });
+  } catch (e) {
+    diag("client_error", sanitizeError(e));
+    return json(503, { ok: false, error: "storage unavailable", stage: "client_error", code: sanitizeError(e).code });
   }
+  diag("client_ok");
 
   if (request.method === "GET") {
     const limit = Math.min(500, Math.max(1, Number(new URL(request.url).searchParams.get("limit") || 500) || 500));
@@ -162,14 +189,18 @@ async function handle({ request, env, clientIp }) {
     const ct = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     if (ct !== "application/json")
       return json(415, { ok: false, error: "content-type must be application/json" });
+    diag("origin_ok");
     const text = await readBodyLimited(request, 8192);
     if (text === null) return json(413, { ok: false, error: "body too large" });
     let body;
     try { body = JSON.parse(text || "{}"); } catch { return json(400, { ok: false, error: "invalid json" }); }
+    diag("body_ok");
 
     // 先校验、查幂等，再限流
     const v = validate(body);
     if (v.error) return json(400, { ok: false, error: v.error });
+    diag("validate_ok", { hasRequestId: Boolean(v.requestId) });
+    diag("lookup_start", { skipped: !v.requestId });
     if (v.requestId) {
       // 不用 maybeSingle：直接按 SDK 实际形状取数组（limit 2 以便发现多行异常），
       // 零行是正常新留言，多行/形状异常/字段异常一律 503，不猜。
@@ -181,6 +212,7 @@ async function handle({ request, env, clientIp }) {
       if (error || !Array.isArray(rows) || rows.length > 1
         || (rows.length === 1 && !validGuestRow(rows[0])))
         return storageError("lookup_request_id", error, rows);
+      diag("lookup_done", { rows: rows.length });
       const old = rows[0] ?? null;
       if (old) {
         if (old.name !== v.name || old.message !== v.message || old.stamp !== v.stamp)
@@ -204,9 +236,15 @@ async function handle({ request, env, clientIp }) {
     if (limited) return json(429, { ok: false, error: limited });
 
     // 原子插入+裁旧；并发同 requestId 由唯一索引 + 函数内 ON CONFLICT 兜底
+    diag("add_start");
     const { data, error } = await db.rpc("add_guest", {
       p_name: v.name, p_message: v.message, p_stamp: v.stamp,
       p_date_label: v.date, p_created_at_ms: v.createdAt, p_request_id: v.requestId,
+    });
+    diag("add_done", {
+      hasError: Boolean(error),
+      code: error && typeof error === "object" ? (error.code ?? null) : null,
+      dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
     });
     const result = error ? null : unwrapRpc(data);
     if (error || !validAddResult(result)) return storageError("add_guest", error, data);
