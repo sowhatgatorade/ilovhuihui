@@ -78,17 +78,38 @@ function validGuestRow(r) {
     && (typeof r.created_at_ms === "number" || typeof r.created_at_ms === "string");
 }
 
-// 服务端日志只记阶段、error.code 与 data 的类型/键名，不记留言内容、密钥或签名链接
+// 服务端日志只记阶段、error 的 name/code 与脱敏截断 message、data 的类型/键名，
+// 不记留言内容、密钥或签名链接。用 console.log：2026-12-30 实测 console.error
+// 不进 EdgeOne 日志分析，503 当时因此查不到 stage/code。
+function sanitizeError(error) {
+  const raw = error && typeof error === "object" ? String(error.message ?? "") : String(error ?? "");
+  return {
+    name: error && typeof error === "object" ? String(error.name ?? "Error") : typeof error,
+    code: error && typeof error === "object" ? (error.code ?? null) : null,
+    message: raw
+      .replace(/https?:\/\/\S+/g, "[url]")
+      .replace(/[A-Za-z0-9_\-]{24,}/g, "[redacted]")
+      .slice(0, 200),
+  };
+}
 function logStorageError(stage, error, data) {
   let keys = null;
   if (Array.isArray(data)) keys = data.length === 1 && isPlainObject(data[0]) ? Object.keys(data[0]) : null;
   else if (isPlainObject(data)) keys = Object.keys(data);
-  console.error(JSON.stringify({
+  console.log(JSON.stringify({
     stage,
     code: error && typeof error === "object" ? (error.code ?? null) : null,
+    errName: error && typeof error === "object" ? String(error.name ?? "Error") : null,
+    errMessage: sanitizeError(error).message,
     dataType: Array.isArray(data) ? `array(${data.length})` : data === null ? "null" : typeof data,
     keys,
   }));
+}
+function logCatch(stage, error) {
+  const e = sanitizeError(error);
+  try {
+    console.log(JSON.stringify({ stage, code: e.code, errName: e.name, errMessage: e.message }));
+  } catch {}
 }
 const storageError = (stage, error, data) => {
   logStorageError(stage, error, data);
@@ -110,27 +131,50 @@ function allowedOrigins(env) {
 }
 
 async function readBodyLimited(request, maxBytes) {
-  // 流式读并在超限时立即停，不先无界读完再测长度
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks = []; let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > maxBytes) { await reader.cancel(); return null; }
-    chunks.push(value);
+  // 2026-12-30 Preview 实测：EdgeOne Node 运行时的 request.body 不是 Web Stream，
+  // 没有 getReader，旧代码在此抛 TypeError 被兜底 catch 吞成 503，请求没走到 add_guest。
+  // 所以先判形状再读：真流式才走 getReader，其余按 arrayBuffer/text/已缓冲值兼容。
+  const body = request.body;
+  if (typeof body === "string")
+    return new TextEncoder().encode(body).length > maxBytes ? null : body;
+  if (body instanceof Uint8Array) // Buffer 也是 Uint8Array 子类，一并覆盖
+    return body.byteLength > maxBytes ? null : new TextDecoder().decode(body);
+  if (body instanceof ArrayBuffer)
+    return body.byteLength > maxBytes ? null : new TextDecoder().decode(body);
+  if (body && typeof body.getReader === "function") {
+    // 流式读并在超限时立即停，不先无界读完再测长度
+    const reader = body.getReader();
+    const chunks = []; let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = typeof value === "string" ? new TextEncoder().encode(value) : value;
+      size += chunk.length;
+      if (size > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(chunk);
+    }
+    const buf = new Uint8Array(size); let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    return new TextDecoder().decode(buf);
   }
-  const buf = new Uint8Array(size); let off = 0;
-  for (const c of chunks) { buf.set(c, off); off += c.length; }
-  return new TextDecoder().decode(buf);
+  if (typeof request.arrayBuffer === "function") {
+    const buf = await request.arrayBuffer();
+    return buf.byteLength > maxBytes ? null : new TextDecoder().decode(buf);
+  }
+  if (typeof request.text === "function") {
+    const text = await request.text();
+    return new TextEncoder().encode(text).length > maxBytes ? null : text;
+  }
+  if (!body) return "";
+  return "";
 }
 
 export async function onRequest(context) {
   const { request, env } = context;
   try {
     return await handle(context);
-  } catch {
+  } catch (e) {
+    logCatch("uncaught", e);
     return json(503, { ok: false, error: "storage unavailable" });
   }
 }
@@ -139,7 +183,8 @@ async function handle({ request, env, clientIp }) {
   let db;
   try {
     db = createClient(env.MY_PG_URL, env.MY_PG_SECRET_KEY);
-  } catch {
+  } catch (e) {
+    logCatch("client_error", e);
     return json(503, { ok: false, error: "storage unavailable" });
   }
 
